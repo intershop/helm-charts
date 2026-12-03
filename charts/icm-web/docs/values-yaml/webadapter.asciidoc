@@ -24,6 +24,8 @@ The following table lists attributes that are specific to the `webadapter`:
 |===
 |Attribute |Description |Type |Mandatory |Default Value
 |disableHTTP2|Enables/disables the usage of the HTTP/2 protocol (`disableHTTP2=true` means HTTP 1.1)|boolean|{optional}|`false`
+|robots.source|Selects existing Apache configuration (`static`) or delivery by the application server (`applicationServer`, requires ICM-AS 14.8.0 or newer)|string|{optional}|`static`
+|robots.serverGroup|Application-server group used for `applicationServer` delivery|string|{optional}|`WFS`
 |customHttpdConfig|_@Deprecated since 0.14.0, use link:config-map-mounts.asciidoc[configMapMounts] instead_|boolean|{optional}|`false`
 |configMapMounts|Allows to mount values stored in Kubernetes https://kubernetes.io/docs/concepts/configuration/configmap/[configMaps] to be mounted as files inside the `icm-web-wa` container|link:config-map-mounts.asciidoc[ConfigMapMounts]|{optional}|`[]`
 |customSSLCertificates|_@Deprecated since 0.14.0, SSL/TLS termination is done by the link:ingress.asciidoc[ingress]_|boolean|{optional}|`false`
@@ -31,6 +33,57 @@ The following table lists attributes that are specific to the `webadapter`:
 |schedulePodsPreferredEvenlyAcrossNodes|If `true` and no link:no-section.asciidoc#_example_nodeSelector[nodeSelector] is defined, the `icm-web-wa` pods are evenly distributed over the available nodes |boolean|{optional}|`true`
 |===
 
+=== robots.txt Delivery
+
+The default `webadapter.robots.source: static` leaves the existing Apache configuration unchanged,
+including custom static files, aliases and mounts. The chart does not generate robots environment
+variables in this mode.
+
+To route the public `/robots.txt` to the application server:
+
+[source,yaml]
+----
+webadapter:
+  robots:
+    source: applicationServer
+    serverGroup: WFS
+----
+
+This sets `ICM_ROBOTS_ENABLED=true` and `ICM_ROBOTS_SERVERGROUP=WFS` on the WA container.
+The selected group must contain application servers that support and enable robots delivery.
+An unsupported source or an empty generated server group fails chart rendering.
+
+[IMPORTANT]
+====
+Opting in requires a WA image supporting these environment variables and *ICM-AS 14.8.0 or newer*
+containing `bc_robots`. Earlier AS versions do not provide application-server robots delivery;
+keep `source: static` for those versions. This setting does not upgrade either image or validate
+the version of custom images. Enable `robots.enabled: true` in the
+`icm-as` chart and configure the AS host/site/application/file mappings; otherwise requests
+will not deliver the expected robots file. There is no fallback to Apache's static robots file
+when application-server delivery returns an error.
+====
+
+Explicit `environment.ICM_ROBOTS_ENABLED` and `environment.ICM_ROBOTS_SERVERGROUP` entries
+take precedence over the corresponding generated variables, without duplicate environment entries.
+They also remain effective in `static` mode, allowing existing environment-based configurations
+to continue working.
+
+When using the parent `icm` chart, nest these values under `icm-web` and enable the AS separately:
+
+[source,yaml]
+----
+icm-web:
+  webadapter:
+    robots:
+      source: applicationServer
+      serverGroup: WFS
+icm-as:
+  robots:
+    enabled: true
+----
+
+Host/file mappings remain AS configuration; they are not duplicated in the WA chart.
 
 [WARNING]
 ====

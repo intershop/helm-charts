@@ -24,6 +24,12 @@ webadapter:
   # disable HTTP/2 protocol support if required
   disableHTTP2: false
 
+  robots:
+    # static (existing Apache configuration) | applicationServer (requires a compatible WA image)
+    source: static
+    # Backend group for applicationServer delivery; requires ICM-AS >= 14.8.0 with robots enabled.
+    serverGroup: WFS
+
   # Deprecated: The customHttpdConfig option has been replaced by configMapMounts.
   # Please use configMapMounts to manually define the required ConfigMaps.
   customHttpdConfig: false
