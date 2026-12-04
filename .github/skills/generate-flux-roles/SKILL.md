@@ -1,5 +1,5 @@
 ---
-name: generatefluxroles
+name: generate-flux-roles
 description: 'Update the least-privilege Flux CD RBAC ClusterRole definitions (cluster-roles/cr-<app>-flux.yaml) for pwa, icm, or iom by merging the current state of the corresponding Helm chart(s) into the existing ClusterRole rules, never removing previously granted permissions.'
 disable-model-invocation: true
 argument-hint: '[pwa|icm|iom|all]'
