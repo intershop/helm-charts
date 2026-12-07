@@ -292,17 +292,23 @@ icm-test:
           }
           update_modified_date &
           wait $main_pid
-          # use exit code of testrunner.sh; treat missing/empty rc file as failure
+          # use exit code of testrunner.sh; treat missing/empty rc file as abnormal termination
           PROCESS_ERROR_LEVEL=$(cat $rcfile 2>/dev/null)
-          [ -z "$PROCESS_ERROR_LEVEL" ] && PROCESS_ERROR_LEVEL=1
+          [ -z "$PROCESS_ERROR_LEVEL" ] && PROCESS_ERROR_LEVEL=255
 
+          # pagedumps are needed especially for failed tests
+          zip -qr ${RESULT_DIRECTORY}/pagedumps.zip ${HELM_DIRECTORY}/pagedumps
+          rm -Rf ${HELM_DIRECTORY}/pagedumps
+
+          # finished.yml is evaluated by ISTE: "failed" aborts the workflow, so it must only be
+          # written for execution errors; test failures (rc 1) are reported via the junit results
           TEST_EXECUTION_RESULT_STATUS="failed"
-          if [ "${PROCESS_ERROR_LEVEL}" -eq 0 ];
+          if [ "${PROCESS_ERROR_LEVEL}" -eq 0 ] || [ "${PROCESS_ERROR_LEVEL}" -eq 1 ];
           then
-            zip -qr ${RESULT_DIRECTORY}/pagedumps.zip ${HELM_DIRECTORY}/pagedumps
-            rm -Rf ${HELM_DIRECTORY}/pagedumps
             TEST_EXECUTION_RESULT_STATUS="success"
-          else
+          fi
+          if [ "${PROCESS_ERROR_LEVEL}" -ne 0 ];
+          then
             top -b -n 1 > ${RESULT_DIRECTORY}/top.txt
           fi
           echo "result: ${TEST_EXECUTION_RESULT_STATUS}" > ${RESULT_DIRECTORY}/finished.yml
