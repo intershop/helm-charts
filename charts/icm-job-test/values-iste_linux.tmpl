@@ -183,6 +183,12 @@ icm-test:
                   values:
                   - ${HELM_JOB_NAME}-icm-web-webadapter
               topologyKey: kubernetes.io/hostname
+        # use the existing CSI synced certificate instead of a generated one: the chart creates
+        # "<release>-ingress-haproxy-default-cert" as pre-install hook, which helm never deletes on
+        # uninstall; leaked secrets are cached by every controller and cause OOMKills
+        defaultTLSSecret:
+          enabled: true
+          secret: ingress-tls-csi
         publishService:
           enabled: true
         service:
