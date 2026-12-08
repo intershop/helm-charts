@@ -26,6 +26,6 @@ runs:
 
     - name: Publish Helm Unittest Results
       uses: EnricoMi/publish-unit-test-result-action/linux@v2.26.0
-      if: always()
+      if: always() && github.actor != 'dependabot[bot]'
       with:
         junit_files: charts/${{ inputs.chartName }}/tests/__results__/*.xml
