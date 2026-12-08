@@ -28,4 +28,4 @@ runs:
       uses: EnricoMi/publish-unit-test-result-action/linux@v2.26.0
       if: always() && github.actor != 'dependabot[bot]'
       with:
-        junit_files: charts/${{ inputs.chartName }}/tests/__results__/*.xml
+        files: charts/${{ inputs.chartName }}/tests/__results__/*.xml
