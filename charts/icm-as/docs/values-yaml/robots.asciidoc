@@ -52,3 +52,4 @@ existing server configuration. An explicit `environment.INTERSHOP_ROBOTS_ENABLED
 takes precedence over the generated variable without duplication, including when set to `"false"`.
 An entry from `secretMounts` or the legacy `secrets` list targeting the same variable also
 takes precedence over the generated value.
+Secret-backed values also take precedence over literal entries in `environment`.

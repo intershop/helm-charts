@@ -70,16 +70,16 @@ env:
 {{- range $key, $value := .Values.environment }}
 {{ $environmentContainsSecret := false -}}
 {{- /*
-Nested loops on "secrets" and "secretsMounts" values lists are necessary due to limited functions on type lists.
-No other reasonable possibility to get each dict within list "secrets"/"secretsMounts" values.
-Purpose is to filter out any duplicated environment assignment when set both on "secrets"/"secretsMounts" and "environment".
+Nested loops on "secrets" and "secretMounts" values lists are necessary due to limited functions on type lists.
+No other reasonable possibility to get each dict within list "secrets"/"secretMounts" values.
+Purpose is to filter out any duplicated environment assignment when set both on "secrets"/"secretMounts" and "environment".
 */}}
 {{- range $secret := $.Values.secrets }}
 {{- if eq $secret.env $key }}
 {{ $environmentContainsSecret = true -}}
 {{- end -}}
 {{- end -}}
-{{- range $mount := $.Values.secretsMounts }}
+{{- range $mount := $.Values.secretMounts }}
 {{- if eq $mount.targetEnv $key }}
 {{ $environmentContainsSecret = true -}}
 {{- end -}}

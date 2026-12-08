@@ -88,6 +88,31 @@ tests:
           any: true
           count: 1
 
+  - it: prefers a secret-mounted robots flag over a literal environment entry without duplication
+    set:
+      robots.enabled: true
+      environment.INTERSHOP_ROBOTS_ENABLED: "false"
+      secretMounts:
+        - secretName: robots-settings
+          key: enabled
+          targetEnv: INTERSHOP_ROBOTS_ENABLED
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+            valueFrom:
+              secretKeyRef:
+                name: robots-settings
+                key: enabled
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+          any: true
+          count: 1
+
   - it: preserves legacy secret environment configuration without duplication
     set:
       robots.enabled: true
