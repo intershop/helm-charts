@@ -69,6 +69,17 @@ tests:
           value: "-5"
         documentIndex: 1
       - equal:
+          path: spec.backoffLimit
+          value: 3
+        documentIndex: 1
+      - contains:
+          path: spec.podFailurePolicy.rules
+          content:
+            action: Ignore
+            onPodConditions:
+              - type: DisruptionTarget
+        documentIndex: 1
+      - equal:
           path: spec.template.spec.initContainers[0].image
           value: intershophub/icm-as-libraries-encryption:3.1.1
         documentIndex: 1
