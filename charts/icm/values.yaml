@@ -116,6 +116,25 @@ ingress-haproxy:
 mailhog:
   enabled: false
 
+# Mailpit test mail server (https://mailpit.axllent.org) for testing purposes.
+# Automated mail checks require Mailpit-capable ICM images and MAIL_TEST_PROVIDER=mailpit.
+mailpit:
+  enabled: false
+
+# Values for the RVVG Mailpit subchart: https://github.com/rvvg/mailpit-helm
+mailpit-backend:
+  nameOverride: mailpit
+  mailpit:
+    maxMessages: 0
+  persistence:
+    enabled: false
+  ingress:
+    enabled: false
+  service:
+    type: ClusterIP
+    smtpPort: 1025
+    httpPort: 8025
+
 # Valkey (Redis compatible) standalone deployment used as page cache (Web Adapter replacement, see icm-as.webLayer.redis).
 # The whole dataset must fit into the single node. Entries are evicted when maxmemory is reached.
 # Reachable at <.Release.Name>-valkey:6379 (default address of the icm-as redis client config).
