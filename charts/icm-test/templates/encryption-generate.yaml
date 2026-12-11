@@ -56,7 +56,15 @@ metadata:
     "helm.sh/hook-weight": "-5"
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded,hook-failed
 spec:
-  backoffLimit: 0
+  # retries are required: the pod may be terminated before it runs (e.g. while the freshly created PVC
+  # is still being provisioned or the node pool is scaling), with backoffLimit 0 this fails the whole install
+  backoffLimit: {{ $values.backoffLimit | int }}
+  podFailurePolicy:
+    rules:
+    # pod disruptions (preemption, eviction, node drain/scale-down) do not count against the backoffLimit
+    - action: Ignore
+      onPodConditions:
+      - type: DisruptionTarget
   template:
     metadata:
       labels:
