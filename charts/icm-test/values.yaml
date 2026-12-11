@@ -30,6 +30,8 @@ encryptionGenerate:
   # arguments passed to the encryption tool, files are generated into /intershop/target
   args:
     - generate
+  # number of retries of the job pod (disruptions like preemption or eviction are not counted)
+  backoffLimit: 3
   # PVC holding the generated files (mounted as encryption volume by icm-as and its job pods)
   size: 1Gi
   # empty = cluster default storage class
