@@ -1,0 +1,81 @@
+suite: Mailpit integration
+templates:
+  - "**/*.yaml"
+release:
+  name: icm
+tests:
+  - it: does not expose a mail service by default
+    asserts:
+      - containsDocument:
+          kind: Service
+          apiVersion: v1
+          name: icm-mailhog
+          any: true
+        not: true
+      - containsDocument:
+          kind: Service
+          apiVersion: v1
+          name: icm-mailpit
+          any: true
+        not: true
+
+  - it: retains the existing MailHog service and ports when enabled
+    template: charts/mailhog/templates/service.yaml
+    set:
+      mailhog.enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: icm-mailhog
+      - contains:
+          path: spec.ports
+          content:
+            port: 8025
+          any: true
+      - contains:
+          path: spec.ports
+          content:
+            port: 1025
+          any: true
+
+  - it: exposes SMTP and the HTTP API on one internal service
+    template: charts/mailpit-backend/templates/service.yaml
+    set:
+      mailpit.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Service
+      - equal:
+          path: metadata.name
+          value: icm-mailpit
+      - equal:
+          path: spec.type
+          value: ClusterIP
+      - contains:
+          path: spec.ports
+          content:
+            name: http
+            port: 8025
+            targetPort: http
+          any: true
+      - contains:
+          path: spec.ports
+          content:
+            name: smtp
+            port: 1025
+            targetPort: smtp
+          any: true
+
+  - it: can retain the existing service name when switching from MailHog
+    template: charts/mailpit-backend/templates/service.yaml
+    release:
+      name: icm-mailpit-test
+    set:
+      mailpit.enabled: true
+      mailpit-backend.fullnameOverride: icm-mailpit-test-mailhog
+    asserts:
+      - equal:
+          path: metadata.name
+          value: icm-mailpit-test-mailhog

@@ -2,6 +2,7 @@ name: 'Unit test icm-test chart'
 on:
   pull_request:
     paths:
+      - 'charts/icm/**'
       - 'charts/icm-test/**'
 
 jobs:
@@ -14,8 +15,12 @@ jobs:
           fetch-depth: 0
       - name: Base
         uses: ./.github/template/base
+      - name: Build nested chart dependencies
+        run: |
+          helm dependency update charts/icm-as
+          helm dependency update charts/icm
       - name: Unit test
         uses: ./.github/template/unittest
         with:
           chartTestingFile: ct_icm-test.yaml
-          chartName: icm
+          chartName: icm-test
