@@ -136,7 +136,7 @@ spec:
 
 [CAUTION]
 ====
-When node selectors are used, the attribute `webadapter.schedulePodsPreferredEvenlyAcrossNodes` is ignored so the node selection rules defined by `nodeSelector` are applied.
+The node selector applies together with the link:webadapter.asciidoc#_podAntiAffinity[pod anti-affinity] of the `icm-web-wa` pods: the node selector restricts the nodes and the anti-affinity spreads the pods over these nodes. With `webadapter.podAntiAffinity.required=true`, the selected nodes must provide enough capacity for one `icm-web-wa` pod per node.
 ====
 
 [#_example_urlMappingPrefix]
