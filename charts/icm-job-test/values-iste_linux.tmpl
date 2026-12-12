@@ -215,6 +215,17 @@ icm-test:
           limits:
             cpu: 200m
             memory: 384Mi
+        # chart defaults (timeout 1s, 3 failures) restart the controller when the node is fully loaded
+        # (CPU throttling, slow /healthz), tolerate ~2 min of unresponsiveness before a restart
+        livenessProbe:
+          timeoutSeconds: 5
+          periodSeconds: 10
+          failureThreshold: 12
+        readinessProbe:
+          timeoutSeconds: 5
+        startupProbe:
+          timeoutSeconds: 5
+          failureThreshold: 60
 
       defaultBackend:
         enabled: false
