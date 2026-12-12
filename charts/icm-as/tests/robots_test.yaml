@@ -1,0 +1,137 @@
+suite: robots.txt delivery
+templates:
+  - templates/as-deployment.yaml
+tests:
+  - it: leaves existing server configuration unchanged by default
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+          any: true
+
+  - it: enables the robots servlet
+    set:
+      robots.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+            value: "true"
+          count: 1
+
+  - it: enables public robots routing together with embedded WA
+    set:
+      robots.enabled: true
+      webLayer.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_WEBADAPTER_ENABLED
+            value: "false"
+
+  - it: lets an explicit environment entry disable the feature without duplication
+    set:
+      robots.enabled: true
+      environment.INTERSHOP_ROBOTS_ENABLED: "false"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+            value: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+          any: true
+          count: 1
+
+  - it: preserves environment opt-in with the default robots setting
+    set:
+      environment.INTERSHOP_ROBOTS_ENABLED: "true"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+            value: "true"
+          count: 1
+
+  - it: preserves secret-mounted environment configuration without duplication
+    set:
+      robots.enabled: true
+      secretMounts:
+        - secretName: robots-settings
+          key: enabled
+          targetEnv: INTERSHOP_ROBOTS_ENABLED
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+            valueFrom:
+              secretKeyRef:
+                name: robots-settings
+                key: enabled
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+          any: true
+          count: 1
+
+  - it: prefers a secret-mounted robots flag over a literal environment entry without duplication
+    set:
+      robots.enabled: true
+      environment.INTERSHOP_ROBOTS_ENABLED: "false"
+      secretMounts:
+        - secretName: robots-settings
+          key: enabled
+          targetEnv: INTERSHOP_ROBOTS_ENABLED
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+            valueFrom:
+              secretKeyRef:
+                name: robots-settings
+                key: enabled
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+          any: true
+          count: 1
+
+  - it: preserves legacy secret environment configuration without duplication
+    set:
+      robots.enabled: true
+      secrets:
+        - env: INTERSHOP_ROBOTS_ENABLED
+          name: robots-settings
+          key: enabled
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+            valueFrom:
+              secretKeyRef:
+                name: robots-settings
+                key: enabled
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+          any: true
+          count: 1

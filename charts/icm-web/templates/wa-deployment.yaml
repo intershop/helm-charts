@@ -1,4 +1,8 @@
 {{- $ctx := dict "root" . "component" "webadapter" -}}
+{{- $robotsSource := .Values.webadapter.robots.source -}}
+{{- if not (has $robotsSource (list "static" "applicationServer")) -}}
+{{- fail "webadapter.robots.source must be static or applicationServer" -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -172,6 +176,16 @@ spec:
           {{- if .Values.webadapter.disableHTTP2 }}
           - name: ICM_WEBSERVER_DISABLE_HTTP2
             value: "true"
+          {{- end }}
+          {{- if eq $robotsSource "applicationServer" }}
+          {{- if not (hasKey .Values.environment "ICM_ROBOTS_ENABLED") }}
+          - name: ICM_ROBOTS_ENABLED
+            value: "true"
+          {{- end }}
+          {{- if not (hasKey .Values.environment "ICM_ROBOTS_SERVERGROUP") }}
+          - name: ICM_ROBOTS_SERVERGROUP
+            value: {{ required "webadapter.robots.serverGroup must not be empty for applicationServer delivery" .Values.webadapter.robots.serverGroup | quote }}
+          {{- end }}
           {{- end }}
           {{- if .Values.environment }}
             {{- range $key, $value := .Values.environment }}

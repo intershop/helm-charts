@@ -1,0 +1,125 @@
+suite: robots.txt routing
+templates:
+  - templates/wa-deployment.yaml
+tests:
+  - it: leaves existing Apache and environment configuration unchanged by default
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_ENABLED
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_SERVERGROUP
+          any: true
+
+  - it: enables application-server delivery through WFS
+    set:
+      webadapter.robots.source: applicationServer
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_ENABLED
+            value: "true"
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_SERVERGROUP
+            value: WFS
+          count: 1
+
+  - it: supports a dedicated robots backend group
+    set:
+      webadapter.robots.source: applicationServer
+      webadapter.robots.serverGroup: ROBOTS
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_SERVERGROUP
+            value: ROBOTS
+
+  - it: rejects unsupported sources instead of silently serving static content
+    set:
+      webadapter.robots.source: unsupported
+    asserts:
+      - failedTemplate:
+          errorMessage: webadapter.robots.source must be static or applicationServer
+
+  - it: rejects an empty generated backend group
+    set:
+      webadapter.robots.source: applicationServer
+      webadapter.robots.serverGroup: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: webadapter.robots.serverGroup must not be empty for applicationServer delivery
+
+  - it: lets explicit environment entries override generated variables without duplication
+    set:
+      webadapter.robots.source: applicationServer
+      environment.ICM_ROBOTS_ENABLED: "false"
+      environment.ICM_ROBOTS_SERVERGROUP: CUSTOM
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_ENABLED
+            value: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_SERVERGROUP
+            value: CUSTOM
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_ENABLED
+          any: true
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_SERVERGROUP
+          any: true
+          count: 1
+
+  - it: preserves legacy environment opt-in with the default static source
+    set:
+      environment.ICM_ROBOTS_ENABLED: "true"
+      environment.ICM_ROBOTS_SERVERGROUP: CUSTOM
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_ENABLED
+            value: "true"
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_SERVERGROUP
+            value: CUSTOM
+          count: 1
+
+  - it: independently overrides the backend group while retaining generated enablement
+    set:
+      webadapter.robots.source: applicationServer
+      webadapter.robots.serverGroup: ""
+      environment.ICM_ROBOTS_SERVERGROUP: CUSTOM
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_ENABLED
+            value: "true"
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_SERVERGROUP
+            value: CUSTOM
+          count: 1

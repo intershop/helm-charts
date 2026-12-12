@@ -1,0 +1,55 @@
+= `values.yaml` Attributes in Section `robots`
+
+:icons: font
+
+:optional: image:../images/optional.webp[]
+
+== Description
+
+Enables host-specific robots.txt delivery by the application server.
+
+[IMPORTANT]
+====
+Application-server robots delivery requires *ICM-AS 14.8.0 or newer*, including `bc_robots`.
+Earlier AS versions do not provide this feature. Leave the feature disabled when using an older
+AS image. The chart does not upgrade the AS image or validate the version of custom images.
+====
+
+[cols="1,3,1,1,1",options="header"]
+|===
+|Attribute |Description |Type |Mandatory |Default Value
+|enabled|Sets `INTERSHOP_ROBOTS_ENABLED=true` on the application-server container|boolean|{optional}|`false`
+|===
+
+[source,yaml]
+----
+robots:
+  enabled: true
+----
+
+In addition to ICM-AS 14.8.0 or newer, explicit host/site/application/file mappings
+must also be supplied through the normal AS server configuration, for example:
+
+[source,properties]
+----
+intershop.robots.host.shop.example.site=Example-Site
+intershop.robots.host.shop.example.application=-
+intershop.robots.host.shop.example.file=robots/shop.txt
+----
+
+The application must exist with that URL identifier; `-` is not a special default selector.
+The file path is relative to the site's active static directory. The ingress/proxy must
+preserve the public Host header. Missing host mappings or files return 404.
+
+With an external WA, also select `webadapter.robots.source: applicationServer` in the
+link:../../../icm-web/docs/values-yaml/webadapter.asciidoc[icm-web chart] and use a compatible
+WA image. The AS setting alone does not change external WA routing or upgrade any images.
+With embedded WA (`webLayer.enabled: true`), this flag also enables its public `/robots.txt`
+route; no external WA robots setting is needed.
+
+When `enabled` is `false`, the chart does not generate the environment variable, preserving
+existing server configuration. An explicit `environment.INTERSHOP_ROBOTS_ENABLED` entry
+takes precedence over the generated variable without duplication, including when set to `"false"`.
+An entry from `secretMounts` or the legacy `secrets` list targeting the same variable also
+takes precedence over the generated value.
+Secret-backed values also take precedence over literal entries in `environment`.
