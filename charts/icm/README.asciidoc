@@ -15,6 +15,24 @@ This chart will do the following:
 * Deploy an ICM Application Server using the link:../icm-as/README.md[intershop/icm-as] chart
 * Deploy an ICM Web Adapter and Web Adapter Agent using the link:../icm-web/README.md[intershop/icm-web] chart
 
+== Feature Compatibility
+
+Some features need matching versions of the ICM application server (AS) and the Web Adapter (WA).
+They are disabled by default, so any version combination works as long as they stay disabled.
+
+[cols="2,1,1,3",options="header"]
+|===
+|Feature |Minimum ICM-AS |Minimum icm-webadapter |Notes
+|robots.txt delivery by the application server
+(link:../icm-as/docs/values-yaml/robots.asciidoc[`icm-as.robots`],
+link:../icm-web/docs/values-yaml/webadapter.asciidoc[`icm-web.webadapter.robots`])
+|14.8.0
+|2.10.5
+|Enable both sides. A WA routing to an AS without robots delivery returns 404 for `/robots.txt`.
+Rendering fails for official WA images older than 2.10.5; the AS image version is not checked.
+The `helm install` and `helm upgrade` notes of this chart warn about inconsistent settings.
+|===
+
 == Installing the Chart
 
 === Add the Intershop Helm Repository

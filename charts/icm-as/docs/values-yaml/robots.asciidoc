@@ -42,8 +42,8 @@ The file path is relative to the site's active static directory. The ingress/pro
 preserve the public Host header. Missing host mappings or files return 404.
 
 With an external WA, also select `webadapter.robots.source: applicationServer` in the
-link:../../../icm-web/docs/values-yaml/webadapter.asciidoc[icm-web chart] and use a compatible
-WA image. The AS setting alone does not change external WA routing or upgrade any images.
+link:../../../icm-web/docs/values-yaml/webadapter.asciidoc[icm-web chart] and use
+icm-webadapter 2.10.5 or newer. The AS setting alone does not change external WA routing or upgrade any images.
 With embedded WA (`webLayer.enabled: true`), this flag also enables its public `/robots.txt`
 route; no external WA robots setting is needed.
 

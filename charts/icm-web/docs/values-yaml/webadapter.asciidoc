@@ -24,7 +24,7 @@ The following table lists attributes that are specific to the `webadapter`:
 |===
 |Attribute |Description |Type |Mandatory |Default Value
 |disableHTTP2|Enables/disables the usage of the HTTP/2 protocol (`disableHTTP2=true` means HTTP 1.1)|boolean|{optional}|`false`
-|robots.source|Selects existing Apache configuration (`static`) or delivery by the application server (`applicationServer`, requires ICM-AS 14.8.0 or newer)|string|{optional}|`static`
+|robots.source|Selects existing Apache configuration (`static`) or delivery by the application server (`applicationServer`, requires icm-webadapter 2.10.5 and ICM-AS 14.8.0 or newer)|string|{optional}|`static`
 |robots.serverGroup|Application-server group used for `applicationServer` delivery|string|{optional}|`WFS`
 |customHttpdConfig|_@Deprecated since 0.14.0, use link:config-map-mounts.asciidoc[configMapMounts] instead_|boolean|{optional}|`false`
 |configMapMounts|Allows to mount values stored in Kubernetes https://kubernetes.io/docs/concepts/configuration/configmap/[configMaps] to be mounted as files inside the `icm-web-wa` container|link:config-map-mounts.asciidoc[ConfigMapMounts]|{optional}|`[]`
@@ -55,10 +55,12 @@ An unsupported source or an empty generated server group fails chart rendering.
 
 [IMPORTANT]
 ====
-Opting in requires a WA image supporting these environment variables and *ICM-AS 14.8.0 or newer*
-containing `bc_robots`. Earlier AS versions do not provide application-server robots delivery;
-keep `source: static` for those versions. This setting does not upgrade either image or validate
-the version of custom images. Enable `robots.enabled: true` in the
+Opting in requires *icm-webadapter 2.10.5 or newer* and *ICM-AS 14.8.0 or newer* containing
+`bc_robots`. Earlier versions do not provide application-server robots delivery; keep
+`source: static` for those versions. This setting does not upgrade either image.
+For the official `intershophub/icm-webadapter` image with a semantic version tag, chart rendering
+fails if the tag is older than 2.10.5. Custom repositories, digests and other tags (e.g. `latest`)
+are not checked. The chart does not check the AS image version. Enable `robots.enabled: true` in the
 `icm-as` chart and configure the AS host/site/application/file mappings; otherwise requests
 will not deliver the expected robots file. There is no fallback to Apache's static robots file
 when application-server delivery returns an error.

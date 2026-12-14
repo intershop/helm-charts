@@ -1,0 +1,90 @@
+suite: robots.txt consistency notes
+templates:
+  - templates/NOTES.txt
+tests:
+  - it: prints no robots notes by default
+    asserts:
+      - notMatchRegexRaw:
+          pattern: robots
+
+  - it: warns if the WA routes robots.txt to an AS without robots delivery
+    set:
+      icm-web.webadapter.robots.source: applicationServer
+    asserts:
+      - matchRegexRaw:
+          pattern: "WARNING: robots.txt"
+      - matchRegexRaw:
+          pattern: will return 404
+      - matchRegexRaw:
+          pattern: requires ICM-AS 14.8.0 or newer
+
+  - it: warns if the AS robots delivery is disabled through the environment
+    set:
+      icm-web.webadapter.robots.source: applicationServer
+      icm-as.robots.enabled: true
+      icm-as.environment.INTERSHOP_ROBOTS_ENABLED: "false"
+    asserts:
+      - matchRegexRaw:
+          pattern: "WARNING: robots.txt"
+
+  - it: warns if the WA is enabled only through its environment
+    set:
+      icm-web.environment.ICM_ROBOTS_ENABLED: "true"
+    asserts:
+      - matchRegexRaw:
+          pattern: "WARNING: robots.txt"
+
+  - it: does not warn if both WA and AS are enabled
+    set:
+      icm-web.webadapter.robots.source: applicationServer
+      icm-as.robots.enabled: true
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "WARNING: robots.txt"
+      - notMatchRegexRaw:
+          pattern: still serves the\s+static robots.txt
+      - matchRegexRaw:
+          pattern: requires ICM-AS 14.8.0 or newer
+
+  - it: accepts AS enablement through the environment
+    set:
+      icm-web.webadapter.robots.source: applicationServer
+      icm-as.environment.INTERSHOP_ROBOTS_ENABLED: "true"
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "WARNING: robots.txt"
+
+  - it: does not warn if the WA is disabled explicitly through its environment
+    set:
+      icm-web.webadapter.robots.source: applicationServer
+      icm-web.environment.ICM_ROBOTS_ENABLED: "false"
+    asserts:
+      - notMatchRegexRaw:
+          pattern: robots
+
+  - it: notes that the WA still serves the static file if only the AS is enabled
+    set:
+      icm-as.robots.enabled: true
+    asserts:
+      - matchRegexRaw:
+          pattern: still serves the\s+static robots.txt
+      - matchRegexRaw:
+          pattern: requires icm-webadapter 2.10.5 or newer
+
+  - it: does not mention the external WA with embedded WA
+    set:
+      icm-as.robots.enabled: true
+      icm-as.webLayer.enabled: true
+    asserts:
+      - notMatchRegexRaw:
+          pattern: still serves the\s+static robots.txt
+      - matchRegexRaw:
+          pattern: requires ICM-AS 14.8.0 or newer
+
+  - it: does not warn if icm-web is disabled
+    set:
+      icm-web.enabled: false
+      icm-web.webadapter.robots.source: applicationServer
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "WARNING: robots.txt"

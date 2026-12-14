@@ -25,7 +25,7 @@ webadapter:
   disableHTTP2: false
 
   robots:
-    # static (existing Apache configuration) | applicationServer (requires a compatible WA image)
+    # static (existing Apache configuration) | applicationServer (requires icm-webadapter >= 2.10.5)
     source: static
     # Backend group for applicationServer delivery; requires ICM-AS >= 14.8.0 with robots enabled.
     serverGroup: WFS

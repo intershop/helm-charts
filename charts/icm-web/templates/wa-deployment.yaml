@@ -3,6 +3,7 @@
 {{- if not (has $robotsSource (list "static" "applicationServer")) -}}
 {{- fail "webadapter.robots.source must be static or applicationServer" -}}
 {{- end -}}
+{{- include "icm-web.robots.checkWebadapterVersion" . -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
