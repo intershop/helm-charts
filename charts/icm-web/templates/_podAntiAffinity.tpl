@@ -2,7 +2,7 @@
 Pod anti-affinity of the webadapter pods.
 Spreads the webadapter pods over the nodes (topology key kubernetes.io/hostname).
 - webadapter.podAntiAffinity.enabled (default: true) enables/disables the anti-affinity
-- webadapter.podAntiAffinity.required (default: false) switches from the preferred (soft) to the required (hard) rule
+- webadapter.podAntiAffinity.required (default: true) switches between the required (hard) and the preferred (soft) rule
 - the deprecated webadapter.schedulePodsPreferredEvenlyAcrossNodes=false still disables the anti-affinity
 - the types of enabled and required are validated by values.schema.json
 */}}
@@ -17,10 +17,14 @@ Spreads the webadapter pods over the nodes (topology key kubernetes.io/hostname)
 {{- if and (hasKey $root.Values.webadapter "schedulePodsPreferredEvenlyAcrossNodes") (not $root.Values.webadapter.schedulePodsPreferredEvenlyAcrossNodes) -}}
   {{- $enabled = false -}}
 {{- end -}}
+{{- $required := true -}}
+{{- if hasKey $config "required" -}}
+  {{- $required = $config.required -}}
+{{- end -}}
 {{- if $enabled -}}
 affinity:
   podAntiAffinity:
-    {{- if $config.required }}
+    {{- if $required }}
     requiredDuringSchedulingIgnoredDuringExecution:
       - topologyKey: "kubernetes.io/hostname"
         labelSelector:

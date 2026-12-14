@@ -6,23 +6,20 @@ release:
 chart:
   version: 0.8.15
 tests:
-  - it: preferred pod anti-affinity is enabled by default
+  - it: required pod anti-affinity is enabled by default
     values:
       - ../values.yaml
     asserts:
       - notExists:
-          path: spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution
-      - lengthEqual:
           path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution
+      - lengthEqual:
+          path: spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution
           count: 1
       - equal:
-          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].weight
-          value: 100
-      - equal:
-          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].podAffinityTerm.topologyKey
+          path: spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution[0].topologyKey
           value: kubernetes.io/hostname
       - equal:
-          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].podAffinityTerm.labelSelector.matchLabels
+          path: spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution[0].labelSelector.matchLabels
           value:
             app.kubernetes.io/name: icm-web
             app.kubernetes.io/instance: icm-web-webadapter
@@ -52,25 +49,28 @@ tests:
           path: spec.template.metadata.labels["app.kubernetes.io/instance"]
           value: my-web-webadapter
       - equal:
-          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].podAffinityTerm.labelSelector.matchLabels["app.kubernetes.io/instance"]
+          path: spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution[0].labelSelector.matchLabels["app.kubernetes.io/instance"]
           value: my-web-webadapter
 
-  - it: pod anti-affinity can be required
+  - it: pod anti-affinity can be preferred
     values:
       - ../values.yaml
     set:
-      webadapter.podAntiAffinity.required: true
+      webadapter.podAntiAffinity.required: false
     asserts:
       - notExists:
-          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution
-      - lengthEqual:
           path: spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution
+      - lengthEqual:
+          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution
           count: 1
       - equal:
-          path: spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution[0].topologyKey
+          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].weight
+          value: 100
+      - equal:
+          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].podAffinityTerm.topologyKey
           value: kubernetes.io/hostname
       - equal:
-          path: spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution[0].labelSelector.matchLabels
+          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].podAffinityTerm.labelSelector.matchLabels
           value:
             app.kubernetes.io/name: icm-web
             app.kubernetes.io/instance: icm-web-webadapter
@@ -95,14 +95,23 @@ tests:
       - notExists:
           path: spec.template.spec.affinity
 
-  - it: pod anti-affinity is enabled when the podAntiAffinity section is missing
+  - it: required pod anti-affinity is enabled when the podAntiAffinity section is missing
     values:
       - ../values.yaml
     set:
       webadapter.podAntiAffinity: null
     asserts:
       - exists:
-          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution
+          path: spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution
+
+  - it: required pod anti-affinity is enabled when podAntiAffinity.required is missing
+    values:
+      - ../values.yaml
+    set:
+      webadapter.podAntiAffinity.required: null
+    asserts:
+      - exists:
+          path: spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution
 
   - it: pod anti-affinity is applied together with a nodeSelector
     values:
@@ -115,7 +124,7 @@ tests:
           path: spec.template.spec.nodeSelector.agentpool
           value: wa
       - exists:
-          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution
+          path: spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution
 
   - it: deprecated schedulePodsPreferredEvenlyAcrossNodes=false disables the pod anti-affinity
     values:
@@ -142,10 +151,10 @@ tests:
       - ../values.yaml
     set:
       webadapter.schedulePodsPreferredEvenlyAcrossNodes: true
-      webadapter.podAntiAffinity.required: true
+      webadapter.podAntiAffinity.required: false
     asserts:
       - exists:
-          path: spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution
+          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution
 
   - it: schema rejects a podAntiAffinity.enabled that is not a boolean
     values:
@@ -173,3 +182,13 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "additional properties 'requried' not allowed"
+
+  - it: non-production values template uses the preferred pod anti-affinity
+    values:
+      - ../values.yaml
+      - ../values-nonproduction.yaml.template
+    asserts:
+      - notExists:
+          path: spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution
+      - exists:
+          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution

@@ -24,7 +24,7 @@
               "type": "boolean",
               "title": "Use hard anti-affinity rule",
               "description": "true: requiredDuringSchedulingIgnoredDuringExecution (hard rule; pod stays Pending if no suitable node is available), false: preferredDuringSchedulingIgnoredDuringExecution (soft rule; best effort)",
-              "default": false
+              "default": true
             }
           }
         }

@@ -95,10 +95,11 @@ webadapter:
   podAntiAffinity:
     # enable/disable the anti-affinity (boolean, optional, default=true)
     enabled: true
-    # enable/disable the hard rule for distributing the pods across nodes (boolean, optional, default=false)
-    # true: use requiredDuringSchedulingIgnoredDuringExecution (hard rule; pod stays Pending if no suitable node is available)
+    # enable/disable the hard rule for distributing the pods across nodes (boolean, optional, default=true)
+    # true: use requiredDuringSchedulingIgnoredDuringExecution (hard rule; pod stays Pending if no suitable node is available,
+    #       the rolling update needs at least webadapter.replicaCount + 1 suitable nodes)
     # false: use preferredDuringSchedulingIgnoredDuringExecution (soft rule; best effort)
-    required: false
+    required: true
 
   # define custom labels for deployment and pods:
   deploymentLabels: {}
