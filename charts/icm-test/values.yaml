@@ -49,6 +49,8 @@ encryptionGenerate:
   verifyImage:
     repository: busybox:1.36.1
     pullPolicy: IfNotPresent
+  # max seconds the verify step waits until the generated files are visible (network file systems may lag)
+  verifyTimeoutSeconds: 120
   # security context of the job pod: all containers run as the icm-as user (no root required),
   # fsGroup makes the volume writable for this user and the generated files are owned by it
   # (volumes without fsGroup support, e.g. azurefile, rely on their mount options instead)
