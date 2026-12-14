@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "IntershopICMWebHelmValuesSchema",
+  "title": "Intershop ICM Web Helm Values",
+  "description": "Values used to deploy the ICM Web Adapter and Web Adapter Agent. The schema validates selected attributes only.",
+  "type": "object",
+  "properties": {
+    "webadapter": {
+      "type": "object",
+      "properties": {
+        "podAntiAffinity": {
+          "type": "object",
+          "title": "Pod anti-affinity configuration",
+          "description": "Pod anti-affinity rules for distributing the icm-web-wa pods across nodes",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "title": "Enable pod anti-affinity",
+              "description": "Enable or disable the pod anti-affinity",
+              "default": true
+            },
+            "required": {
+              "type": "boolean",
+              "title": "Use hard anti-affinity rule",
+              "description": "true: requiredDuringSchedulingIgnoredDuringExecution (hard rule; pod stays Pending if no suitable node is available), false: preferredDuringSchedulingIgnoredDuringExecution (soft rule; best effort)",
+              "default": false
+            }
+          }
+        }
+      }
+    }
+  }
+}
