@@ -50,7 +50,7 @@ tests:
           path: spec.template.spec.containers[0].env
           content:
             name: MAIL_SMTP_HOST
-            value: "${HELM_JOB_NAME}-mailhog"
+            value: "${HELM_JOB_NAME}-mailpit"
       - contains:
           path: spec.template.spec.containers[0].env
           content:
@@ -64,8 +64,8 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: MAIL_SMTP_MAILHOG_ENABLED
-            value: "true"
+            name: MAIL_TEST_PROVIDER
+            value: "mailpit"
       - contains:
           path: spec.template.spec.containers[0].env
           content:
