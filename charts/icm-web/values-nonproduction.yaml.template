@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=./values.schema.json
+
+# Non-production values template for the icm-web chart.
+#
+# Purpose: validate and run the chart on non-production Kubernetes clusters.
+# It overrides ONLY what is necessary to lower the operational barrier there.
+#
+# The default values.yaml remains production-oriented and secure by default.
+# Do NOT use this template for production deployments.
+
+webadapter:
+  # Non-production clusters often have fewer than webadapter.replicaCount + 1 suitable nodes, which the
+  # required (hard) pod anti-affinity needs: every rolling update starts one additional pod that needs a
+  # node without an icm-web-wa pod. The soft rule still spreads the pods when enough nodes are available.
+  podAntiAffinity:
+    required: false

@@ -2,19 +2,19 @@
 
 :icons: font
 
-== Pod Anti-Affinity of the `icm-web-wa` Pods Enabled by Default
+== Required Pod Anti-Affinity of the `icm-web-wa` Pods Enabled by Default
 
-Version 1.3.0 introduces the link:values-yaml/webadapter.asciidoc#_podAntiAffinity[`webadapter.podAntiAffinity`] configuration. It is *enabled by default* with the soft rule (`enabled: true`, `required: false`):
+Version 1.3.0 introduces the link:values-yaml/webadapter.asciidoc#_podAntiAffinity[`webadapter.podAntiAffinity`] configuration. It is *enabled by default* with the required (hard) rule (`enabled: true`, `required: true`):
 
 [source,yaml]
 ----
 webadapter:
   podAntiAffinity:
     enabled: true
-    required: false
+    required: true
 ----
 
-The scheduler now prefers to place each `icm-web-wa` pod on a different node. A node drain or node failure, for example during a Kubernetes cluster upgrade, then no longer stops all `icm-web-wa` pods at once.
+The scheduler now places each `icm-web-wa` pod on a different node. A node drain or node failure, for example during a Kubernetes cluster upgrade, then no longer stops all `icm-web-wa` pods at once. This is the production-oriented default of the chart.
 
 === What Changes at Runtime
 
@@ -27,12 +27,52 @@ As of 1.3.0:
 
 * The label selector matches the `icm-web-wa` pods, so the anti-affinity takes effect.
 * The anti-affinity applies together with a `nodeSelector`. The node selector restricts the nodes and the anti-affinity spreads the pods over these nodes.
-* The pod placement can differ from previous versions. With the soft rule, the spread preference (weight `100`) can outweigh other scheduler preferences such as balanced resource usage.
+* The required rule allows at most one `icm-web-wa` pod per node. A pod that does not find a node without an `icm-web-wa` pod stays `Pending`.
 
-The soft rule never prevents scheduling. If no other node fits, the pod is scheduled on a node that already runs an `icm-web-wa` pod. Running pods are not moved (`IgnoredDuringExecution`). The new rule applies to pods created by the rollout of the upgrade.
+Running pods are not moved (`IgnoredDuringExecution`). The new rule applies to pods created by the rollout of the upgrade.
 
-No change to resource names, labels or existing values is required.
+No change to resource names or labels is required.
 
+=== Required Actions
+
+Production clusters provide enough nodes for the required rule, so no action is required for them. Check only the following cases:
+
+[cols="2,3",options="header"]
+|===
+|Case |Action
+|Non-production cluster with fewer than `webadapter.replicaCount + 1` suitable nodes
+|See <<_non_production_clusters,Non-Production Clusters>>.
+|You do not want the pod anti-affinity
+|Set `webadapter.podAntiAffinity.enabled: false`.
+|You set `webadapter.schedulePodsPreferredEvenlyAcrossNodes`
+|Replace it with `webadapter.podAntiAffinity`, see <<_deprecated_webadapter_schedulepodspreferredevenlyacrossnodes,Deprecated `webadapter.schedulePodsPreferredEvenlyAcrossNodes`>>.
+|You set `webadapter.podAntiAffinity.enabled` or `required` as a string, for example with `--set-string` or `"false"` in YAML
+|Use a boolean. Helm rejects other value types (`values.schema.json`).
+|===
+
+[#_non_production_clusters]
+=== Non-Production Clusters
+
+The required rule needs at least `webadapter.replicaCount + 1` suitable nodes (all nodes or the nodes selected by `nodeSelector`): the rolling update starts one additional pod (`maxSurge: 1`, `maxUnavailable: 0`), which needs a node without an `icm-web-wa` pod. On a cluster with a single suitable node, for example, the first installation with the default `webadapter.replicaCount: 1` works, but every later rollout of the `icm-web-wa` deployment does not finish because the additional pod stays `Pending`.
+
+For such clusters, use the soft rule (`webadapter.podAntiAffinity.required: false`), see <<_preferred_soft_pod_anti_affinity,Preferred (Soft) Pod Anti-Affinity>>. The non-production values template link:../values-nonproduction.yaml.template[`values-nonproduction.yaml.template`] already sets it, see link:../README.asciidoc#_non_production_setup[Non-Production Setup]. The link:values-yaml/webadapter.asciidoc#_podAntiAffinity[`podAntiAffinity` documentation] describes all effects of the required rule.
+
+[#_preferred_soft_pod_anti_affinity]
+=== Preferred (Soft) Pod Anti-Affinity
+
+To spread the `icm-web-wa` pods on a best effort basis, set `required: false`:
+
+[source,yaml]
+----
+webadapter:
+  podAntiAffinity:
+    enabled: true
+    required: false
+----
+
+The soft rule never prevents scheduling. If no other node fits, the pod is scheduled on a node that already runs an `icm-web-wa` pod. The spread preference (weight `100`) can outweigh other scheduler preferences such as balanced resource usage.
+
+[#_deprecated_webadapter_schedulepodspreferredevenlyacrossnodes]
 === Deprecated `webadapter.schedulePodsPreferredEvenlyAcrossNodes`
 
 The attribute `webadapter.schedulePodsPreferredEvenlyAcrossNodes` is deprecated and will be removed with the next major version. Until then:
@@ -52,12 +92,7 @@ webadapter:
   schedulePodsPreferredEvenlyAcrossNodes: true
 ----
 a|
-[source,yaml]
-----
-webadapter:
-  podAntiAffinity:
-    enabled: true
-----
+Remove the attribute. The pod anti-affinity is enabled by default.
 a|
 [source,yaml]
 ----
@@ -72,37 +107,3 @@ webadapter:
     enabled: false
 ----
 |===
-
-=== Required Actions
-
-No action is required for most deployments. Check the following cases before the upgrade:
-
-[cols="2,3",options="header"]
-|===
-|Case |Action
-|You do not want the pod anti-affinity
-|Set `webadapter.podAntiAffinity.enabled: false`.
-|You set `webadapter.podAntiAffinity.enabled` or `required` as a string, for example with `--set-string` or `"false"` in YAML
-|Use a boolean. Helm rejects other value types (`values.schema.json`).
-|===
-
-=== Optional: Required (Hard) Pod Anti-Affinity
-
-To enforce one `icm-web-wa` pod per node, set `required: true`:
-
-[source,yaml]
-----
-webadapter:
-  podAntiAffinity:
-    enabled: true
-    required: true
-----
-
-[CAUTION]
-====
-With `required: true`, a pod stays `Pending` if no node without an `icm-web-wa` pod is available:
-
-* The rolling update starts one additional pod (`maxSurge: 1`, `maxUnavailable: 0`). Provide at least `webadapter.replicaCount + 1` suitable nodes, otherwise the rollout does not finish.
-* During a node drain, the evicted pod stays `Pending` until a suitable node is available.
-* If `webadapter.replicaCount` is higher than the number of suitable nodes, the additional pods stay `Pending`.
-====
