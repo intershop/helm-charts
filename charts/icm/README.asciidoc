@@ -6,7 +6,7 @@ This is the ICM helm chart.
 
 * Helm
 * kubectl
-* Kubernetes 1.14+
+* Kubernetes 1.25+
 
 == Chart Details
 
