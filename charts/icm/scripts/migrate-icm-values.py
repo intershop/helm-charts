@@ -12,7 +12,9 @@ The values of a chart are searched in these documents:
   * Flux ``HelmRelease`` of the chart itself (e.g. ``icm-web``): ``spec.values``
   * Flux ``HelmRelease`` of the umbrella chart ``icm``: ``spec.values.<chart>`` (e.g. ``spec.values.icm-web``),
     only for the charts the umbrella chart includes (icm-as, icm-web)
-  * Flux ``HelmRelease`` without a chart name (e.g. a Kustomize patch or ``spec.chartRef``): both locations
+  * Flux ``HelmRelease`` without a chart name (e.g. a Kustomize patch): both locations
+  * Flux ``HelmRelease`` with ``spec.chartRef`` (chart unknown): both locations, with a warning when
+    values were migrated, because the referenced chart may not be an ICM chart
   * any other YAML mapping (a values file): both locations
 
 The job server is configured in the icm-as values (``job``), so migrations of the icm-as chart cover it.
@@ -20,7 +22,8 @@ The icm-job chart (job controller, deployed separately) is not part of the umbre
 only searched in its own HelmReleases, chart-less patches and values files.
 
 HelmReleases of other charts are never changed. Comments and formatting are preserved via ruamel.yaml
-round-tripping.
+round-tripping. Each file is migrated on its own: values split across layers (Kustomize overlays, several
+values files) are not merged, so check the effective values of layered setups after the migration.
 
 Adding a migration:
   1. Create ``charts/<chart>/scripts/migrations/<chart>_<version>.py`` (dashes and dots as underscores,
@@ -52,6 +55,10 @@ Options:
       --charts-dir DIR   Directory with the chart directories (default: the charts directory of this repository).
       --show-diff        Print a unified diff of the changes.
   -v, --verbose          Also report files that were skipped or unchanged.
+
+Exit status: 0 on success, 1 if a migration is invalid or unknown, an input path is missing, a file
+cannot be parsed or an output file already exists. Files that cannot be processed are skipped; the
+other files are still migrated.
 """
 from __future__ import annotations
 
@@ -207,6 +214,17 @@ def append_comment(node: CommentedMap, key, lines: list[str]) -> None:
     _set_comment(holder, eol, existing + lines)
 
 
+def is_shared(node) -> bool:
+    """Whether `node` carries a YAML anchor, so an in-place change can also affect its aliases."""
+    anchor = getattr(node, "anchor", None)
+    return getattr(anchor, "value", None) is not None
+
+
+def is_merged_key(node, key) -> bool:
+    """Whether `key` of `node` comes from a YAML merge key (``<<: *base``) instead of `node` itself."""
+    return key in node and key not in dict(node.non_merged_items())
+
+
 def get_path(values, path):
     node = values
     for key in path:
@@ -321,7 +339,12 @@ def migrate_doc(doc, report: Report, migrations) -> bool:
         return False
     if "valuesFrom" in spec:
         report.warn("spec.valuesFrom present -- external values are NOT migrated by this tool")
-    return migrate_values(spec.get("values"), report, migrations, name, prefix="spec.values.")
+    before = len(report.maps) + len(report.removed)
+    changed = migrate_values(spec.get("values"), report, migrations, name, prefix="spec.values.")
+    if name is None and "chartRef" in spec and len(report.maps) + len(report.removed) > before:
+        report.warn("spec.chartRef: the chart is unknown, values were migrated as ICM chart values -- "
+                    "check that the referenced chart is an ICM chart")
+    return changed
 
 
 # --- file handling --------------------------------------------------------------
@@ -374,14 +397,18 @@ def _with_pre_doc_comments(original: str, dumped: str) -> str:
     return "\n".join(head) + "\n" + dumped
 
 
-def process_file(path: Path, args, migrations) -> bool:
+CHANGED, UNCHANGED, FAILED = "changed", "unchanged", "failed"
+
+
+def process_file(path: Path, args, migrations) -> str:
+    """Migrate one file. Returns CHANGED, UNCHANGED or FAILED (not parsable, output file exists)."""
     yaml = new_yaml()
     original = path.read_text(encoding="utf-8")
     try:
         docs = list(yaml.load_all(original))
     except YAMLError as exc:
         print(f"\n=== {path} ===\n  ERROR parsing YAML: {exc}", file=sys.stderr)
-        return False
+        return FAILED
 
     report = Report(str(path))
     changed = False
@@ -396,7 +423,7 @@ def process_file(path: Path, args, migrations) -> bool:
     if changed or report.warnings or args.verbose:
         print(report.render())
     if not changed:
-        return False
+        return UNCHANGED
 
     new_text = _with_pre_doc_comments(original, dump_all(yaml, docs))
     if args.show_diff:
@@ -413,22 +440,26 @@ def process_file(path: Path, args, migrations) -> bool:
         print(f"  written: {path}")
     elif args.output_suffix:
         out = path.with_name(path.stem + args.output_suffix)
-        out.write_text(new_text, encoding="utf-8")
+        try:
+            with out.open("x", encoding="utf-8") as fh:    # never overwrite the input or another file
+                fh.write(new_text)
+        except FileExistsError:
+            print(f"  ERROR output file {out} already exists -- not written", file=sys.stderr)
+            return FAILED
         print(f"  written: {out}")
     else:
         print("  dry-run: no files written (use --write or --output-suffix)")
-    return True
+    return CHANGED
 
 
 def iter_paths(paths: list[str], recursive: bool, glob: str):
+    """Yield the files to process: files given directly and the regular files matching `glob` in folders."""
     for raw in paths:
         p = Path(raw)
         if p.is_dir():
-            yield from sorted(p.rglob(glob) if recursive else p.glob(glob))
-        elif p.is_file():
-            yield p
+            yield from sorted(f for f in (p.rglob(glob) if recursive else p.glob(glob)) if f.is_file())
         else:
-            print(f"skip: {p} not found", file=sys.stderr)
+            yield p
 
 
 def select_migrations(migrations: list, only: list[str] | None) -> list:
@@ -477,14 +508,19 @@ def _run(args) -> int:
         raise MigrationError(f"no migrations found in {args.charts_dir}/<chart>/{MIGRATIONS_DIR} -- "
                              f"run the tool from a checkout or archive of the helm-charts repository")
     migrations = select_migrations(available, args.only)
+    missing = [raw for raw in args.paths if not Path(raw).exists()]
+    if missing:   # checked before any file is written
+        raise MigrationError(f"input path(s) not found: {', '.join(missing)}")
 
-    total = changed = 0
+    counts = {CHANGED: 0, UNCHANGED: 0, FAILED: 0}
     for path in iter_paths(args.paths, args.recursive, args.glob):
-        total += 1
-        if process_file(path, args, migrations):
-            changed += 1
+        counts[process_file(path, args, migrations)] += 1
 
-    print(f"\nSummary: migrated {changed} of {total} scanned file(s).")
+    total = sum(counts.values())
+    print(f"\nSummary: migrated {counts[CHANGED]} of {total} scanned file(s).")
+    if counts[FAILED]:
+        print(f"error: {counts[FAILED]} file(s) could not be processed, see the errors above", file=sys.stderr)
+        return 1
     return 0
 
 

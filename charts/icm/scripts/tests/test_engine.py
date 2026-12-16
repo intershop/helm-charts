@@ -208,6 +208,20 @@ def test_chart_less_helmrelease_patch(charts):
     assert "newKey: true" in out
 
 
+def test_chart_ref_is_migrated_with_warning(charts):
+    text = ("kind: HelmRelease\nspec:\n  chartRef:\n    kind: OCIRepository\n    name: icm-web\n"
+            "  values:\n    webadapter:\n      oldKey: true\n")
+    out, report = _migrate(text, charts)
+    assert "newKey: true" in out
+    assert any("spec.chartRef" in w for w in report.warnings)
+
+
+def test_chart_ref_without_changes_has_no_warning(charts):
+    text = "kind: HelmRelease\nspec:\n  chartRef:\n    kind: OCIRepository\n    name: other\n  values:\n    a: 1\n"
+    _, report = _migrate(text, charts)
+    assert not report.warnings
+
+
 def test_values_from_is_reported(charts):
     text = ("kind: HelmRelease\nspec:\n  chart:\n    spec:\n      chart: icm\n"
             "  valuesFrom:\n    - kind: ConfigMap\n      name: x\n")
@@ -277,12 +291,50 @@ def test_dry_run_write_backup_output_suffix(charts, tmp_path):
     assert (tmp_path / "values.yaml.bak").read_text(encoding="utf-8") == VALUES
 
 
-def test_invalid_yaml_is_reported_and_skipped(charts, tmp_path, capsys):
+def test_invalid_yaml_fails_but_other_files_are_migrated(charts, tmp_path, capsys):
     broken = tmp_path / "broken.yaml"
     broken.write_text("webadapter: [unclosed\n", encoding="utf-8")
-    assert _run(charts, str(broken), "--write") == 0
-    assert "ERROR parsing YAML" in capsys.readouterr().err
+    values = tmp_path / "values.yaml"
+    values.write_text(VALUES, encoding="utf-8")
+    assert _run(charts, str(tmp_path), "--write") == 1
+    err = capsys.readouterr().err
+    assert "ERROR parsing YAML" in err
+    assert "1 file(s) could not be processed" in err
     assert broken.read_text(encoding="utf-8") == "webadapter: [unclosed\n"
+    assert values.read_text(encoding="utf-8") == "webadapter:\n  newKey: true\n"
+
+
+def test_output_suffix_never_overwrites_the_input(charts, tmp_path, capsys):
+    values = tmp_path / "values.yaml"
+    values.write_text(VALUES, encoding="utf-8")
+    assert _run(charts, str(values), "--output-suffix", ".yaml") == 1
+    assert "already exists" in capsys.readouterr().err
+    assert values.read_text(encoding="utf-8") == VALUES
+
+
+def test_output_suffix_never_overwrites_an_existing_file(charts, tmp_path):
+    values = tmp_path / "values.yaml"
+    values.write_text(VALUES, encoding="utf-8")
+    existing = tmp_path / "values.migrated.yaml"
+    existing.write_text("keep: me\n", encoding="utf-8")
+    assert _run(charts, str(values), "--output-suffix", ".migrated.yaml") == 1
+    assert existing.read_text(encoding="utf-8") == "keep: me\n"
+
+
+def test_directories_matching_the_glob_are_skipped(charts, tmp_path):
+    (tmp_path / "nested.yaml").mkdir()
+    values = tmp_path / "values.yaml"
+    values.write_text(VALUES, encoding="utf-8")
+    assert _run(charts, str(tmp_path), "-r", "--write") == 0
+    assert values.read_text(encoding="utf-8") == "webadapter:\n  newKey: true\n"
+
+
+def test_missing_input_path_fails_before_writing(charts, tmp_path, capsys):
+    values = tmp_path / "values.yaml"
+    values.write_text(VALUES, encoding="utf-8")
+    assert _run(charts, str(values), str(tmp_path / "typo.yaml"), "--write") == 1
+    assert "input path(s) not found" in capsys.readouterr().err
+    assert values.read_text(encoding="utf-8") == VALUES
 
 
 def test_recursive_directory_scan_keeps_doc_markers_and_pre_doc_comments(charts, tmp_path):
