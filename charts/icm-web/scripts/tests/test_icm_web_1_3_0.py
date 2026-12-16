@@ -97,21 +97,10 @@ def test_non_boolean_is_reported():
     assert any("not a boolean" in w for w in report.warnings)
 
 
-def test_new_required_default_is_reported():
+def test_removes_deprecated_true():
     text, report = _migrate_text("webadapter:\n  schedulePodsPreferredEvenlyAcrossNodes: true\n  replicaCount: 2\n")
     assert text == "webadapter:\n  replicaCount: 2\n"
     assert report.changed
-    assert any("required (hard) rule by default" in n for n in report.info)
-
-
-def test_new_required_default_is_not_reported_when_disabled():
-    _, report = _migrate_text("webadapter:\n  schedulePodsPreferredEvenlyAcrossNodes: false\n")
-    assert not any("required (hard) rule by default" in n for n in report.info)
-
-
-def test_new_required_default_is_not_reported_when_required_is_set():
-    _, report = _migrate_text("webadapter:\n  podAntiAffinity:\n    required: false\n")
-    assert not any("required (hard) rule by default" in n for n in report.info)
 
 
 def test_unrelated_comment_above_is_kept():
@@ -123,6 +112,38 @@ def test_unrelated_comment_above_is_kept():
 def test_sub_chart_values_are_not_migrated_in_icm_as_release():
     text = ("kind: HelmRelease\nspec:\n  chart:\n    spec:\n      chart: icm-as\n  values:\n"
             "    webadapter:\n      schedulePodsPreferredEvenlyAcrossNodes: false\n")
+    out, report = _migrate_text(text)
+    assert out == text
+    assert not report.changed
+
+
+def test_unchanged_file_is_not_reported(tmp_path, capsys):
+    values = tmp_path / "values.yaml"
+    values.write_text("webadapter:\n  replicaCount: 2\n", encoding="utf-8")
+    assert engine.main([str(values), "--only", MIGRATION_ID]) == 0
+    assert "WARNING" not in capsys.readouterr().out
+    assert values.read_text(encoding="utf-8") == "webadapter:\n  replicaCount: 2\n"
+
+
+def test_shared_anti_affinity_mapping_is_not_changed():
+    text = ("icm-as:\n  podAntiAffinity: &paa\n    enabled: true\n"
+            "icm-web:\n  webadapter:\n    schedulePodsPreferredEvenlyAcrossNodes: false\n    podAntiAffinity: *paa\n")
+    out, report = _migrate_text(text)
+    assert out == text
+    assert not report.changed
+    assert any("shared with other values" in w for w in report.warnings)
+
+
+def test_deprecated_key_from_merge_key_is_not_changed():
+    text = "base: &b\n  schedulePodsPreferredEvenlyAcrossNodes: false\nwebadapter:\n  <<: *b\n  replicaCount: 2\n"
+    out, report = _migrate_text(text)
+    assert out == text
+    assert not report.changed
+    assert any("anchor, alias or merge key" in w for w in report.warnings)
+
+
+def test_shared_webadapter_mapping_is_not_changed():
+    text = "a: &wa\n  schedulePodsPreferredEvenlyAcrossNodes: true\nwebadapter: *wa\n"
     out, report = _migrate_text(text)
     assert out == text
     assert not report.changed

@@ -6,9 +6,8 @@ Loaded by charts/icm/scripts/migrate-icm-values.py. Described in charts/icm-web/
     (the deprecated false disabled the anti-affinity regardless of podAntiAffinity.enabled)
   * schedulePodsPreferredEvenlyAcrossNodes: true  -> removed (no effect since 1.3.0)
   * any other value (e.g. a quoted "false" or a Flux substitution) -> left unchanged, with a warning
-
-The migration also reports where the anti-affinity stays enabled without an explicit
-podAntiAffinity.required: as of 1.3.0, the default is the required (hard) rule.
+  * attributes in a YAML anchor, alias or merge key -> left unchanged, with a warning (an in-place change
+    would also change the other places that share the mapping, e.g. icm-as.podAntiAffinity)
 """
 import re
 
@@ -22,42 +21,41 @@ ANTI_AFFINITY = "podAntiAffinity"
 STALE_COMMENT = re.compile(r"schedulePods|evenly|anti-?affinity|deprecated", re.IGNORECASE)
 
 
-def _anti_affinity_enabled(webadapter: dict) -> bool:
-    config = webadapter.get(ANTI_AFFINITY)
-    if not isinstance(config, dict):
-        return True
-    return config.get("enabled", True) is not False
-
-
 def migrate(values, label, report, api):
     """Migrate the icm-web values `values` in place (see the module docstring)."""
     webadapter = values.get("webadapter") if isinstance(values, dict) else None
     if not isinstance(webadapter, api.CommentedMap):
         return
     label = f"{label}webadapter"
-    if DEPRECATED_KEY in webadapter and not _migrate_deprecated(webadapter, label, report, api):
-        return
-    _report_required_default(webadapter, label, report)
+    if DEPRECATED_KEY in webadapter:
+        _migrate_deprecated(webadapter, label, report, api)
 
 
-def _migrate_deprecated(webadapter, label, report, api) -> bool:
-    """Replace the deprecated attribute. Returns False if it was left unchanged."""
+def _migrate_deprecated(webadapter, label, report, api) -> None:
+    """Replace the deprecated attribute or warn and leave it unchanged."""
     old = f"{label}.{DEPRECATED_KEY}"
+    if api.is_shared(webadapter) or api.is_merged_key(webadapter, DEPRECATED_KEY):
+        report.warn(f"{old} is part of a YAML anchor, alias or merge key -- left unchanged, migrate it manually")
+        return
     value = webadapter[DEPRECATED_KEY]
     if value is True:
         idx, following = api.remove_key(webadapter, DEPRECATED_KEY, report, old, STALE_COMMENT)
         if following:
             api.append_comment(webadapter, list(webadapter)[idx - 1], following)
         report.remove(f"{old}: true", "no effect since icm-web 1.3.0")
-        return True
+        return
     if value is not False:
         report.warn(f"{old} is {value!r}, not a boolean -- left unchanged; replace it manually "
                     f"with {label}.{ANTI_AFFINITY}.enabled (see charts/icm-web/docs/migrate-to-1.3.0.asciidoc)")
-        return False
+        return
     config = webadapter.get(ANTI_AFFINITY)
     if config is not None and not isinstance(config, api.CommentedMap):
         report.warn(f"{label}.{ANTI_AFFINITY} is not a mapping -- {old} left unchanged, migrate it manually")
-        return False
+        return
+    if config is not None and api.is_shared(config):
+        report.warn(f"{label}.{ANTI_AFFINITY} is a YAML anchor or alias shared with other values -- "
+                    f"{old} left unchanged, migrate it manually")
+        return
     if isinstance(config, api.CommentedMap) and config.get("enabled") is True:
         report.warn(f"{label}.{ANTI_AFFINITY}.enabled: true was overridden by {old}: false; "
                     f"set to false to keep the pod anti-affinity disabled")
@@ -73,16 +71,3 @@ def _migrate_deprecated(webadapter, label, report, api) -> bool:
         if following:
             api.append_comment(webadapter, list(webadapter)[idx - 1], following)
     report.map(f"{old}: false", f"{label}.{ANTI_AFFINITY}.enabled: false")
-    return True
-
-
-def _report_required_default(webadapter, label, report) -> None:
-    """Report where the anti-affinity stays enabled without an explicit required (new default: true)."""
-    if not _anti_affinity_enabled(webadapter):
-        return
-    config = webadapter.get(ANTI_AFFINITY)
-    if not (isinstance(config, dict) and "required" in config):
-        report.note(f"{label}.{ANTI_AFFINITY}.required is not set: icm-web 1.3.0 uses the required (hard) "
-                    f"rule by default, which needs at least webadapter.replicaCount + 1 suitable nodes for a "
-                    f"rolling update; on clusters with fewer nodes (e.g. non-production clusters) set "
-                    f"{label}.{ANTI_AFFINITY}.required: false")

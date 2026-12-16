@@ -116,8 +116,17 @@ It migrates:
 
 * values files of the `icm-web` chart (`webadapter`) and of the `icm` chart (`icm-web.webadapter`)
 * Flux `HelmRelease` resources of the `icm-web` and `icm` charts (`spec.values`) and `HelmRelease` patches without a chart name, for example Kustomize patches
+* Flux `HelmRelease` resources with `spec.chartRef`: the chart is unknown, so the script warns when it migrates their values
 
-It does not change `HelmRelease` resources of other charts or values referenced by `spec.valuesFrom`. It warns about values it cannot migrate, for example a Flux substitution variable. It also reports places where the anti-affinity uses the new default `required: true`.
+It does not change `HelmRelease` resources of other charts or values referenced by `spec.valuesFrom`. It warns about values it cannot migrate, for example a Flux substitution variable or attributes in a YAML anchor, alias or merge key. If a file cannot be processed or an input path does not exist, the script exits with status 1.
+
+[IMPORTANT]
+====
+The script migrates each file on its own. If your values are split across layers, for example a Kustomize base and overlays or several values files, check the effective values after the migration. Examples:
+
+* The base sets `schedulePodsPreferredEvenlyAcrossNodes: false` and an overlay sets `true`. Before, the overlay enabled the anti-affinity. After the migration, the base sets `podAntiAffinity.enabled: false` and the overlay no longer overrides it.
+* The base sets `schedulePodsPreferredEvenlyAcrossNodes: false` and an overlay sets `podAntiAffinity.enabled: true`. Before, the deprecated `false` disabled the anti-affinity. After the migration, the overlay enables it.
+====
 
 The script applies all migrations of the ICM charts. They change nothing if your values are already migrated. To apply only this migration, add `--only icm-web-1.3.0`. `--list` shows all migrations.
 
