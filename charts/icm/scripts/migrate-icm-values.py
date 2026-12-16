@@ -9,7 +9,8 @@ All migrations are idempotent, so the tool can run on values of any version: a m
 nothing to do changes nothing. ``--list`` shows the migrations.
 
 The values of a chart are searched in these documents:
-  * Flux ``HelmRelease`` of the chart itself (e.g. ``icm-web``): ``spec.values``
+  * Flux ``HelmRelease`` of the chart itself (e.g. ``icm-web``): ``spec.values``; a chart path of a
+    ``GitRepository`` source (e.g. ``./charts/icm-web``) counts by its last segment
   * Flux ``HelmRelease`` of the umbrella chart ``icm``: ``spec.values.<chart>`` (e.g. ``spec.values.icm-web``),
     only for the charts the umbrella chart includes (icm-as, icm-web)
   * Flux ``HelmRelease`` without a chart name (e.g. a Kustomize patch): both locations
@@ -24,6 +25,8 @@ only searched in its own HelmReleases, chart-less patches and values files.
 HelmReleases of other charts are never changed. Comments and formatting are preserved via ruamel.yaml
 round-tripping. Each file is migrated on its own: values split across layers (Kustomize overlays, several
 values files) are not merged, so check the effective values of layered setups after the migration.
+Values that are part of a YAML anchor, alias or merge key are left unchanged with a warning, because an
+in-place change would also change the other places sharing them.
 
 Adding a migration:
   1. Create ``charts/<chart>/scripts/migrations/<chart>_<version>.py`` (dashes and dots as underscores,
@@ -45,9 +48,10 @@ Usage:
   as a dry-run and only reports what it would change. Use --write to apply.
 
 Options:
-  -w, --write            Write changes back to the file(s).
-      --backup           With --write, keep a <file>.bak copy of the original.
-  -o, --output-suffix S  Instead of in-place, write to <stem><S> (e.g. .migrated.yaml).
+  -w, --write            Write changes back to the file(s) (atomically, keeping permissions and line endings).
+      --backup           With --write, keep a byte copy of the original as <file>.bak (fails if it exists).
+  -o, --output-suffix S  Instead of in-place, write to a new file <stem><S> (e.g. .migrated.yaml);
+                         cannot be combined with --write.
   -r, --recursive        Recurse into directories.
       --glob PATTERN     File pattern when scanning directories (default *.y*ml).
       --only ID          Apply only this migration (e.g. icm-web-1.3.0); repeatable.
@@ -57,17 +61,21 @@ Options:
   -v, --verbose          Also report files that were skipped or unchanged.
 
 Exit status: 0 on success, 1 if a migration is invalid or unknown, an input path is missing, a file
-cannot be parsed or an output file already exists. Files that cannot be processed are skipped; the
-other files are still migrated.
+cannot be read, decoded, parsed or written or an output or backup file already exists. Files that
+cannot be processed are skipped; the other files are still migrated.
 """
 from __future__ import annotations
 
 import argparse
+import copy
 import difflib
 import importlib.util
 import io
+import os
 import re
+import shutil
 import sys
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -184,25 +192,55 @@ def _drop_stale_comment_block(lines: list[str], stale: re.Pattern) -> list[str]:
     return lines
 
 
-def remove_key(node: CommentedMap, key: str, report: Report, label: str, stale: re.Pattern | None = None):
+def _prepend_start_comment(node: CommentedMap, lines: list[str]) -> None:
+    """Put comment lines in front of the first key of `node`."""
+    tokens = [CommentToken(line.strip() + "\n", CommentMark(len(line) - len(line.lstrip())))
+              if line.strip() else CommentToken("\n", CommentMark(0)) for line in lines]
+    if node.ca.comment is None:
+        node.ca.comment = [None, []]
+    if node.ca.comment[1] is None:
+        node.ca.comment[1] = []
+    node.ca.comment[1][:0] = tokens
+
+
+def remove_key(node: CommentedMap, key: str, report: Report, label: str, *,
+               stale: re.Pattern | None = None, replaced: bool = False):
     """Delete `key` from `node` and keep the comments around it.
 
-    The comment block directly above `key` is dropped if a line matches `stale` (it described the
-    removed key). Returns (index of the removed key, comment lines that followed it); attach these
-    lines to the key that takes its place with append_comment.
+    The comment block directly above `key` and the end-of-line comment of `key` are dropped if a line
+    matches `stale` (they described the removed key). Returns (index of the removed key, end-of-line
+    comment of the key, comment lines that followed it). Attach the lines to the key that takes the
+    place of the removed one with append_comment and the end-of-line comment with set_eol_comment.
+    If the removed key was the first key and `replaced` is False (nothing takes its place), its
+    following comments move in front of the new first key.
     """
     keys = list(node)
     idx = keys.index(key)
     if idx > 0 and stale is not None:
         prev = _comment_holder(node, keys[idx - 1])
-        eol, lines = _get_comment(prev)
-        _set_comment(prev, eol, _drop_stale_comment_block(lines, stale))
-    _, following = _get_comment(_comment_holder(node, key))
+        prev_eol, lines = _get_comment(prev)
+        _set_comment(prev, prev_eol, _drop_stale_comment_block(lines, stale))
+    holder = _comment_holder(node, key)
+    eol = _get_comment((node, key, 2))[0] if holder[0] is node else ""
+    following = _get_comment(holder)[1]
+    if stale is not None and stale.search(eol):
+        eol = ""
     del node[key]
-    if idx == 0 and any(line.strip() for line in following):
-        report.note(f"comments after {label} could not be kept -- check the result")
+    if idx == 0 and not replaced and any(line.strip() for line in following):
+        if len(node) > 0:
+            _prepend_start_comment(node, following)
+        else:
+            report.note(f"comments after {label} could not be kept -- check the result")
         following = []
-    return idx, following
+    return idx, eol, following
+
+
+def set_eol_comment(node: CommentedMap, key, eol: str) -> None:
+    """Set the end-of-line comment of a scalar `key` in `node`, keeping the comment lines after it."""
+    if not eol:
+        return
+    _, lines = _get_comment((node, key, 2))
+    _set_comment((node, key, 2), eol if eol.startswith("#") else f"# {eol}", lines)
 
 
 def append_comment(node: CommentedMap, key, lines: list[str]) -> None:
@@ -220,9 +258,14 @@ def is_shared(node) -> bool:
     return getattr(anchor, "value", None) is not None
 
 
-def is_merged_key(node, key) -> bool:
-    """Whether `key` of `node` comes from a YAML merge key (``<<: *base``) instead of `node` itself."""
-    return key in node and key not in dict(node.non_merged_items())
+def uses_merge_key(node) -> bool:
+    """Whether `node` takes keys from a YAML merge key (``<<: *base``)."""
+    return bool(getattr(node, "merge", None))
+
+
+def is_shared_or_merged(node) -> bool:
+    """Whether an in-place change of `node` could also change other places (anchor, alias or merge key)."""
+    return is_shared(node) or uses_merge_key(node)
 
 
 def get_path(values, path):
@@ -310,18 +353,36 @@ def _values_locations(values, chart_name, chart: str):
             yield sub, f"{chart}."
 
 
-def migrate_values(values, report: Report, migrations, chart_name=None, prefix: str = "") -> bool:
-    """Apply `migrations` to a values mapping in place. Returns True if anything changed."""
+def migrate_values(values, report: Report, migrations, *,
+                   chart_name=None, prefix: str = "", ancestors=()) -> bool:
+    """Apply `migrations` to a values mapping in place. Returns True if anything changed.
+
+    If the chart values or a node above them (`ancestors`) are shared through a YAML anchor, alias or
+    merge key, a migration that would change them is skipped with a warning.
+    """
     for migration in migrations:
         for node, label in _values_locations(values, chart_name, migration.chart):
+            path = [*ancestors, values] + ([node] if node is not values else [])
+            if any(is_shared_or_merged(n) for n in path):
+                probe = Report("probe")
+                migration.run(copy.deepcopy(node), prefix + label, probe)
+                if probe.changed:
+                    where = (prefix + label).rstrip(".") or "the document root"
+                    report.warn(f"the values at {where} are part of a YAML anchor, alias or merge key -- "
+                                f"{migration.id} left unchanged, migrate them manually")
+                continue
             migration.run(node, prefix + label, report)
     return report.changed
 
 
 def _chart_name(spec: dict):
+    """Chart name of a HelmRelease; a chart path (GitRepository source) counts by its last segment."""
     chart = spec.get("chart")
     chart_spec = chart.get("spec") if isinstance(chart, dict) else None
-    return chart_spec.get("chart") if isinstance(chart_spec, dict) else None
+    name = chart_spec.get("chart") if isinstance(chart_spec, dict) else None
+    if isinstance(name, str) and "/" in name:
+        name = name.rstrip("/").rsplit("/", 1)[-1]
+    return name
 
 
 def migrate_doc(doc, report: Report, migrations) -> bool:
@@ -340,7 +401,8 @@ def migrate_doc(doc, report: Report, migrations) -> bool:
     if "valuesFrom" in spec:
         report.warn("spec.valuesFrom present -- external values are NOT migrated by this tool")
     before = len(report.maps) + len(report.removed)
-    changed = migrate_values(spec.get("values"), report, migrations, name, prefix="spec.values.")
+    changed = migrate_values(spec.get("values"), report, migrations, chart_name=name, prefix="spec.values.",
+                             ancestors=(doc, spec))
     if name is None and "chartRef" in spec and len(report.maps) + len(report.removed) > before:
         report.warn("spec.chartRef: the chart is unknown, values were migrated as ICM chart values -- "
                     "check that the referenced chart is an ICM chart")
@@ -400,10 +462,40 @@ def _with_pre_doc_comments(original: str, dumped: str) -> str:
 CHANGED, UNCHANGED, FAILED = "changed", "unchanged", "failed"
 
 
+def _write_atomically(path: Path, text: str, newline: str) -> None:
+    """Replace the content of `path` only after the new content was written completely.
+
+    Writes a temporary file next to the target, keeps the permissions of the target and replaces it.
+    A symlink is resolved, so the link itself stays and its target gets the new content.
+    """
+    target = path.resolve()
+    fd, tmp = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline=newline) as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        shutil.copymode(target, tmp)
+        os.replace(tmp, target)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
 def process_file(path: Path, args, migrations) -> str:
-    """Migrate one file. Returns CHANGED, UNCHANGED or FAILED (not parsable, output file exists)."""
+    """Migrate one file. Returns CHANGED, UNCHANGED or FAILED."""
+    try:
+        return _process_file(path, args, migrations)
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"\n=== {path} ===\n  ERROR {exc.__class__.__name__}: {exc}", file=sys.stderr)
+        return FAILED
+
+
+def _process_file(path: Path, args, migrations) -> str:
     yaml = new_yaml()
-    original = path.read_text(encoding="utf-8")
+    raw = path.read_bytes()
+    newline = "\r\n" if b"\r\n" in raw else "\n"     # keep the line endings of the original
+    original = raw.decode("utf-8").replace("\r\n", "\n")
     try:
         docs = list(yaml.load_all(original))
     except YAMLError as exc:
@@ -433,15 +525,26 @@ def process_file(path: Path, args, migrations) -> str:
         )
         sys.stdout.writelines(diff)
 
+    return _write_result(path, raw, new_text, newline, args)
+
+
+def _write_result(path: Path, raw: bytes, new_text: str, newline: str, args) -> str:
+    """Write the migrated text as requested (--write, --output-suffix or dry run). Returns CHANGED or FAILED."""
     if args.write:
         if args.backup:
-            path.with_suffix(path.suffix + ".bak").write_text(original, encoding="utf-8")
-        path.write_text(new_text, encoding="utf-8")
+            backup = path.with_suffix(path.suffix + ".bak")
+            try:
+                with backup.open("xb") as fh:       # byte copy, never overwrite an older backup
+                    fh.write(raw)
+            except FileExistsError:
+                print(f"  ERROR backup file {backup} already exists -- {path} not written", file=sys.stderr)
+                return FAILED
+        _write_atomically(path, new_text, newline)
         print(f"  written: {path}")
     elif args.output_suffix:
         out = path.with_name(path.stem + args.output_suffix)
         try:
-            with out.open("x", encoding="utf-8") as fh:    # never overwrite the input or another file
+            with out.open("x", encoding="utf-8", newline=newline) as fh:    # never overwrite a file
                 fh.write(new_text)
         except FileExistsError:
             print(f"  ERROR output file {out} already exists -- not written", file=sys.stderr)
@@ -476,9 +579,10 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Migrate ICM Helm values (icm, icm-as, icm-web, icm-job) to newer chart versions.")
     ap.add_argument("paths", nargs="*", help="files and/or directories")
-    ap.add_argument("-w", "--write", action="store_true", help="write changes back in place")
+    target = ap.add_mutually_exclusive_group()
+    target.add_argument("-w", "--write", action="store_true", help="write changes back in place")
+    target.add_argument("-o", "--output-suffix", help="write to a new file <stem><suffix> instead of in place")
     ap.add_argument("--backup", action="store_true", help="with --write, keep a .bak of the original")
-    ap.add_argument("-o", "--output-suffix", help="write to <stem><suffix> instead of in place")
     ap.add_argument("-r", "--recursive", action="store_true", help="recurse into directories")
     ap.add_argument("--glob", default="*.y*ml", help="file pattern for directories (default *.y*ml)")
     ap.add_argument("--only", action="append", metavar="ID",

@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 SCRIPT = HERE.parent / "migrate-icm-values.py"
 REPO_CHARTS = HERE.parents[2]
 ARGPARSE_USAGE_ERROR = 2
+FILE_MODE = 0o640
 
 
 def _load_engine():
@@ -38,7 +39,7 @@ SUMMARY = "webadapter.oldKey -> webadapter.newKey"
 def migrate(values, label, report, api):
     webadapter = values.get("webadapter") if isinstance(values, dict) else None
     if isinstance(webadapter, api.CommentedMap) and "oldKey" in webadapter:
-        idx, following = api.remove_key(webadapter, "oldKey", report, label + "webadapter.oldKey")
+        idx, _, following = api.remove_key(webadapter, "oldKey", report, label + "webadapter.oldKey")
         webadapter.insert(idx, "newKey", True)
         api.append_comment(webadapter, "newKey", following)
         report.map(label + "webadapter.oldKey", label + "webadapter.newKey")
@@ -240,10 +241,68 @@ def test_remove_key_keeps_comments(charts):
 def test_remove_key_drops_stale_comment_block():
     yaml = engine.new_yaml()
     doc = yaml.load("a: 1\n# old key is deprecated\nold: true\nb: 2\n")
-    idx, following = engine.remove_key(doc, "old", engine.Report("x"), "old", engine.re.compile("deprecated"))
-    assert (idx, following) == (1, [])
+    idx, eol, following = engine.remove_key(doc, "old", engine.Report("x"), "old",
+                                            stale=engine.re.compile("deprecated"))
+    assert (idx, eol, following) == (1, "", [])
     yaml.explicit_start = False
     assert engine.dump_all(yaml, [doc]) == "a: 1\nb: 2\n"
+
+
+def test_remove_key_returns_eol_and_moves_comments_of_first_key():
+    yaml = engine.new_yaml()
+    yaml.explicit_start = False
+    doc = yaml.load("old: true # why\n# about next\nnext: 1\n")
+    idx, eol, following = engine.remove_key(doc, "old", engine.Report("x"), "old")
+    assert (idx, eol, following) == (0, "# why", [])
+    assert engine.dump_all(yaml, [doc]) == "# about next\nnext: 1\n"
+
+
+def test_remove_key_drops_stale_eol():
+    yaml = engine.new_yaml()
+    doc = yaml.load("a: 1\nold: true # deprecated\n")
+    _, eol, _ = engine.remove_key(doc, "old", engine.Report("x"), "old", stale=engine.re.compile("deprecated"))
+    assert eol == ""
+
+
+# --- shared values --------------------------------------------------------------------
+
+def test_parent_anchor_is_not_changed(charts):
+    text = "icm-web: &w\n  webadapter:\n    oldKey: true\nother: *w\n"
+    out, report = _migrate(text, charts)
+    assert out == text
+    assert not report.changed
+    assert any("anchor, alias or merge key" in w for w in report.warnings)
+
+
+def test_helmrelease_values_with_merge_key_are_not_changed(charts):
+    text = ("defaults: &d\n  oldKey: true\nkind: HelmRelease\nspec:\n  chart:\n    spec:\n      chart: icm-web\n"
+            "  values:\n    <<: *d\n    webadapter:\n      oldKey: true\n")
+    out, report = _migrate(text, charts)
+    assert out == text
+    assert any("anchor, alias or merge key" in w for w in report.warnings)
+
+
+def test_shared_values_without_changes_have_no_warning(charts):
+    text = "icm-web: &w\n  webadapter:\n    other: 1\nother: *w\n"
+    _, report = _migrate(text, charts)
+    assert not report.warnings
+
+
+def test_chart_path_of_git_repository_source(charts):
+    text = ("kind: HelmRelease\nspec:\n  chart:\n    spec:\n      chart: ./charts/icm-web\n"
+            "      sourceRef:\n        kind: GitRepository\n        name: helm-charts\n"
+            "  values:\n    webadapter:\n      oldKey: true\n")
+    out, report = _migrate(text, charts)
+    assert report.changed
+    assert "newKey: true" in out
+
+
+def test_chart_path_of_other_chart_is_skipped(charts):
+    text = ("kind: HelmRelease\nspec:\n  chart:\n    spec:\n      chart: ./charts/other\n"
+            "  values:\n    webadapter:\n      oldKey: true\n")
+    out, report = _migrate(text, charts)
+    assert out == text
+    assert not report.changed
 
 
 # --- CLI -------------------------------------------------------------------------------
@@ -273,6 +332,58 @@ def test_paths_are_required(charts):
     with pytest.raises(SystemExit) as exc:
         _run(charts)
     assert exc.value.code == ARGPARSE_USAGE_ERROR
+
+
+def test_write_and_output_suffix_are_exclusive(charts, tmp_path):
+    values = tmp_path / "values.yaml"
+    values.write_text(VALUES, encoding="utf-8")
+    with pytest.raises(SystemExit) as exc:
+        _run(charts, str(values), "--write", "--output-suffix", ".migrated.yaml")
+    assert exc.value.code == ARGPARSE_USAGE_ERROR
+    assert values.read_text(encoding="utf-8") == VALUES
+    assert not (tmp_path / "values.migrated.yaml").exists()
+
+
+def test_existing_backup_is_kept_and_input_unchanged(charts, tmp_path, capsys):
+    values = tmp_path / "values.yaml"
+    values.write_text(VALUES, encoding="utf-8")
+    backup = tmp_path / "values.yaml.bak"
+    backup.write_text("first backup\n", encoding="utf-8")
+    assert _run(charts, str(values), "--write", "--backup") == 1
+    assert "backup file" in capsys.readouterr().err
+    assert backup.read_text(encoding="utf-8") == "first backup\n"
+    assert values.read_text(encoding="utf-8") == VALUES
+
+
+def test_line_endings_and_backup_bytes_are_kept(charts, tmp_path):
+    values = tmp_path / "values.yaml"
+    original = VALUES.replace("\n", "\r\n").encode("utf-8")
+    values.write_bytes(original)
+    assert _run(charts, str(values), "--write", "--backup") == 0
+    assert values.read_bytes() == b"webadapter:\r\n  newKey: true\r\n"
+    assert (tmp_path / "values.yaml.bak").read_bytes() == original
+
+
+def test_write_keeps_permissions_and_symlinks(charts, tmp_path):
+    target = tmp_path / "values.yaml"
+    target.write_text(VALUES, encoding="utf-8")
+    target.chmod(FILE_MODE)
+    link = tmp_path / "link.yaml"
+    link.symlink_to(target)
+    assert _run(charts, str(link), "--write") == 0
+    assert link.is_symlink()
+    assert target.read_text(encoding="utf-8") == "webadapter:\n  newKey: true\n"
+    assert target.stat().st_mode & 0o777 == FILE_MODE
+    assert not list(tmp_path.glob(".*.tmp"))
+
+
+def test_undecodable_file_fails_but_other_files_are_migrated(charts, tmp_path, capsys):
+    (tmp_path / "a.yaml").write_bytes(b"a: \xff\n")
+    values = tmp_path / "values.yaml"
+    values.write_text(VALUES, encoding="utf-8")
+    assert _run(charts, str(tmp_path), "--write") == 1
+    assert "UnicodeDecodeError" in capsys.readouterr().err
+    assert values.read_text(encoding="utf-8") == "webadapter:\n  newKey: true\n"
 
 
 def test_dry_run_write_backup_output_suffix(charts, tmp_path):

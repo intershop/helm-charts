@@ -115,7 +115,8 @@ The migration link:../scripts/migrations/icm_web_1_3_0.py[`icm-web-1.3.0`] appli
 It migrates:
 
 * values files of the `icm-web` chart (`webadapter`) and of the `icm` chart (`icm-web.webadapter`)
-* Flux `HelmRelease` resources of the `icm-web` and `icm` charts (`spec.values`) and `HelmRelease` patches without a chart name, for example Kustomize patches
+* Flux `HelmRelease` resources of the `icm-web` and `icm` charts (`spec.values`), also with a chart path of a `GitRepository` source such as `./charts/icm-web`
+* `HelmRelease` patches without a chart name, for example Kustomize patches
 * Flux `HelmRelease` resources with `spec.chartRef`: the chart is unknown, so the script warns when it migrates their values
 
 It does not change `HelmRelease` resources of other charts or values referenced by `spec.valuesFrom`. It warns about values it cannot migrate, for example a Flux substitution variable or attributes in a YAML anchor, alias or merge key. If a file cannot be processed or an input path does not exist, the script exits with status 1.

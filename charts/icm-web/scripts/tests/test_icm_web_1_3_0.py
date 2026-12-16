@@ -134,6 +134,37 @@ def test_shared_anti_affinity_mapping_is_not_changed():
     assert any("shared with other values" in w for w in report.warnings)
 
 
+def test_local_override_of_merged_key_is_not_changed():
+    text = ("defaults: &d\n  schedulePodsPreferredEvenlyAcrossNodes: false\n"
+            "webadapter:\n  <<: *d\n  schedulePodsPreferredEvenlyAcrossNodes: true\n")
+    out, report = _migrate_text(text)
+    assert out == text
+    assert not report.changed
+    assert any("merge key" in w for w in report.warnings)
+
+
+def test_inherited_anti_affinity_is_not_changed():
+    text = ("defaults: &d\n  podAntiAffinity:\n    enabled: true\n"
+            "webadapter:\n  <<: *d\n  schedulePodsPreferredEvenlyAcrossNodes: false\n")
+    out, report = _migrate_text(text)
+    assert out == text
+    assert not report.changed
+
+
+def test_comments_of_replaced_first_key_are_kept():
+    text = ("webadapter:\n  schedulePodsPreferredEvenlyAcrossNodes: false # single-node test cluster\n"
+            "  # about replicas\n  replicaCount: 1\n")
+    out, _ = _migrate_text(text)
+    assert out == ("webadapter:\n  podAntiAffinity:\n    enabled: false # single-node test cluster\n"
+                   "  # about replicas\n  replicaCount: 1\n")
+
+
+def test_comments_of_removed_first_key_are_kept():
+    text = "webadapter:\n  schedulePodsPreferredEvenlyAcrossNodes: true\n  # about replicas\n  replicaCount: 1\n"
+    out, _ = _migrate_text(text)
+    assert out == "webadapter:\n  # about replicas\n  replicaCount: 1\n"
+
+
 def test_deprecated_key_from_merge_key_is_not_changed():
     text = "base: &b\n  schedulePodsPreferredEvenlyAcrossNodes: false\nwebadapter:\n  <<: *b\n  replicaCount: 2\n"
     out, report = _migrate_text(text)
