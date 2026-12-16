@@ -1,0 +1,14 @@
+# icm-web values of an environment
+webadapter:
+  replicaCount: 2
+  # define podbinding if required
+  podBinding:
+    enabled: false
+    binding: <name-of-the-binding>
+
+  podAntiAffinity:
+    enabled: false
+
+  # define custom labels for deployment and pods:
+  deploymentLabels: {}
+  podLabels: {}

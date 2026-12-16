@@ -1,0 +1,10 @@
+icm-as:
+  replicaCount: 2
+icm-web:
+  enabled: true
+  webadapter:
+    replicaCount: 3
+    podAntiAffinity:
+      enabled: false
+    podLabels:
+      team: shop

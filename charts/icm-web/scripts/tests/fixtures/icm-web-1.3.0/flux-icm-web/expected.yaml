@@ -1,0 +1,15 @@
+# Flux HelmRelease of the icm-web chart
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: icm-web
+spec:
+  chart:
+    spec:
+      chart: icm-web
+      version: 1.3.0
+  values:
+    webadapter:
+      podAntiAffinity:
+        enabled: false
+        required: true

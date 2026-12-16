@@ -1,0 +1,14 @@
+# icm-web values of an environment
+webadapter:
+  replicaCount: 2
+  # define podbinding if required
+  podBinding:
+    enabled: false
+    binding: <name-of-the-binding>
+
+  # define if the scheduler should try to place the ReplicaSet of WA pods evenly over different nodes
+  schedulePodsPreferredEvenlyAcrossNodes: false
+
+  # define custom labels for deployment and pods:
+  deploymentLabels: {}
+  podLabels: {}
