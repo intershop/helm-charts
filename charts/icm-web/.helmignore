@@ -19,3 +19,5 @@
 .project
 .idea/
 *.tmproj
+# Migrations (run by charts/icm/scripts/migrate-icm-values.py) and their tests
+scripts/

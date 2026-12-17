@@ -1,0 +1,7 @@
+webadapter:
+  replicaCount: 2 # two replicas
+
+  # pod anti-affinity for the WA pods: spread the WA pods over different nodes
+  podAntiAffinity:
+    enabled: true
+    required: false

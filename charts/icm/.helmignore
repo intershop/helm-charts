@@ -20,3 +20,5 @@
 .idea/
 *.tmproj
 charts/icm-as/templates/configuration/*
+# ICM values migration script, migrations of the icm chart and their tests
+scripts/
