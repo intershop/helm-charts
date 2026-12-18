@@ -1,0 +1,38 @@
+name: 'ICM charts link check'
+on:
+  pull_request:
+    paths:
+      - 'charts/icm*/**/*.asciidoc'
+      - 'charts/icm*/**/*.md'
+      - '.github/workflows/lint-icm-charts-links.yml'
+
+jobs:
+  check-internal-links:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Install Asciidoctor
+        run: sudo apt-get update && sudo apt-get install -y asciidoctor
+
+      # lychee does not parse AsciiDoc; render it to HTML next to the sources so that
+      # relative links and anchors resolve against the checked-out files.
+      - name: Render AsciiDoc to HTML
+        run: find charts -path 'charts/icm*' -name '*.asciidoc' -print0 | xargs -0 asciidoctor
+
+      # Asciidoctor keeps link:x.asciidoc#anchor targets unchanged and lychee skips anchor checks
+      # in non-HTML files. Point relative .asciidoc links to the rendered .html files instead.
+      - name: Point AsciiDoc links to rendered HTML
+        run: find charts -path 'charts/icm*' -name '*.html' -exec sed -i -E 's/(href="[^":#]*)\.asciidoc([#"])/\1.html\2/g' {} +
+
+      # Checks internal links only (files and anchors); --offline skips external URLs.
+      - name: Check links
+        uses: lycheeverse/lychee-action@v2.9.0
+        with:
+          args: >-
+            --offline
+            --include-fragments
+            --no-progress
+            'charts/icm*/**/*.html'
+            'charts/icm*/**/*.md'
