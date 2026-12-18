@@ -1,0 +1,2 @@
+webadapter:
+  schedulePodsPreferredEvenlyAcrossNodes: "${wa_spread_pods}"

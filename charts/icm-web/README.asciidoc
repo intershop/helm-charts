@@ -44,14 +44,29 @@ helm repo update
 
 === Install Chart
 
-To install the chart with the release name `icm-web`:
+To install the chart with the release name `my-release`:
 
 [source,bash]
 ----
 helm install my-release intershop/icm-web --values=values.yaml --namespace icm-web
 ----
 
+[#_non_production_setup]
+=== Non-Production Setup
+
+The default `values.yaml` targets production. For non-production Kubernetes clusters, the chart provides the minimal template link:values-nonproduction.yaml.template[`values-nonproduction.yaml.template`]. It overrides only what is necessary to run the chart on a non-production cluster. Do not use it for production deployments.
+
+From a clone of the helm-charts repository:
+
+[source,bash]
+----
+helm install my-release -f charts/icm-web/values-nonproduction.yaml.template charts/icm-web --namespace icm-web
+----
+
+Add your own values file with a second `-f` after the template.
+
 == Detailed Documentation
 
 * link:docs/values-yaml/[values.yaml] documentation
 * link:docs/mpm-configuration.asciidoc[Apache HTTPD MPM configuration] (DevOps, Ops only)
+* Migration guides (`migrate-to-<version>.asciidoc`) in the link:docs/[documentation folder]: check them before an upgrade

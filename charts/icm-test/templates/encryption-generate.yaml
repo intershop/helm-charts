@@ -56,7 +56,15 @@ metadata:
     "helm.sh/hook-weight": "-5"
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded,hook-failed
 spec:
-  backoffLimit: 0
+  # retries are required: the pod may be terminated before it runs (e.g. while the freshly created PVC
+  # is still being provisioned or the node pool is scaling), with backoffLimit 0 this fails the whole install
+  backoffLimit: {{ $values.backoffLimit | int }}
+  podFailurePolicy:
+    rules:
+    # pod disruptions (preemption, eviction, node drain/scale-down) do not count against the backoffLimit
+    - action: Ignore
+      onPodConditions:
+      - type: DisruptionTarget
   template:
     metadata:
       labels:
@@ -79,6 +87,24 @@ spec:
         {{- end }}
       {{- end }}
       initContainers:
+      # the encryption tool refuses to overwrite existing files ("Random file ... already exists"),
+      # so remove leftovers of a previous (failed) attempt to make job retries idempotent;
+      # safe because the job only runs as pre-install hook, before icm-as uses the files
+      - name: encryption-clean
+        image: {{ $values.verifyImage.repository | quote }}
+        imagePullPolicy: {{ $values.verifyImage.pullPolicy | default "IfNotPresent" }}
+        command:
+        - "/bin/sh"
+        - "-c"
+        - |
+          rm -f /intershop/target/intershop.keystore /intershop/target/random /intershop/target/encryption.properties
+        {{- with $values.verifyResources }}
+        resources:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        volumeMounts:
+        - name: encryption-volume
+          mountPath: /intershop/target
       # the encryption tool writes intershop.keystore, random and encryption.properties into /intershop/target
       - name: encryption-generate
         image: {{ $values.image.repository | quote }}
@@ -104,13 +130,27 @@ spec:
         - "/bin/sh"
         - "-c"
         - |
-          set -e
-          cd /intershop/target
-          for f in intershop.keystore random encryption.properties; do
-            if [ ! -s "$f" ]; then
-              echo "ERROR: encryption file '$f' has not been generated"
+          cd /intershop/target || exit 1
+          # network file systems (e.g. azurefile/SMB with attribute caching) may show the files
+          # written by the init container with a delay, therefore wait instead of failing at once
+          timeout={{ $values.verifyTimeoutSeconds | default 120 | int }}
+          waited=0
+          while true; do
+            missing=""
+            # listing the directory refreshes the cached directory entries
+            ls -a > /dev/null
+            for f in intershop.keystore random encryption.properties; do
+              [ -s "$f" ] || missing="$missing $f"
+            done
+            [ -z "$missing" ] && break
+            if [ "$waited" -ge "$timeout" ]; then
+              echo "ERROR: encryption file(s)$missing not available after ${waited}s"
+              ls -lan
               exit 1
             fi
+            echo "waiting for encryption file(s)$missing (${waited}s)"
+            sleep 5
+            waited=$((waited + 5))
           done
           chmod 0640 intershop.keystore random encryption.properties || echo "WARN: chmod not supported by this volume"
           ls -ln

@@ -69,16 +69,35 @@ tests:
           value: "-5"
         documentIndex: 1
       - equal:
-          path: spec.template.spec.initContainers[0].image
+          path: spec.backoffLimit
+          value: 3
+        documentIndex: 1
+      - contains:
+          path: spec.podFailurePolicy.rules
+          content:
+            action: Ignore
+            onPodConditions:
+              - type: DisruptionTarget
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: encryption-clean
+        documentIndex: 1
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].command[2]
+          pattern: "rm -f /intershop/target/intershop.keystore /intershop/target/random /intershop/target/encryption.properties"
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.initContainers[1].image
           value: intershophub/icm-as-libraries-encryption:3.1.1
         documentIndex: 1
       - equal:
-          path: spec.template.spec.initContainers[0].args
+          path: spec.template.spec.initContainers[1].args
           value:
             - generate
         documentIndex: 1
       - equal:
-          path: spec.template.spec.initContainers[0].volumeMounts[0].mountPath
+          path: spec.template.spec.initContainers[1].volumeMounts[0].mountPath
           value: /intershop/target
         documentIndex: 1
       - equal:
@@ -127,6 +146,8 @@ tests:
             fsGroupChangePolicy: OnRootMismatch
       - notExists:
           path: spec.template.spec.initContainers[0].securityContext
+      - notExists:
+          path: spec.template.spec.initContainers[1].securityContext
       - notExists:
           path: spec.template.spec.containers[0].securityContext
       - notMatchRegex:

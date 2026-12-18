@@ -63,6 +63,10 @@ helm dependency update icm
 helm install my-release ./icm --values=values.yaml --namespace icm
 ----
 
+== Upgrading the Chart
+
+This chart includes the `icm-as` and `icm-web` charts. Before an upgrade, check the migration guides (`migrate-to-<version>.asciidoc`) of the included chart versions in the documentation folders link:../icm-as/docs/[icm-as] and link:../icm-web/docs/[icm-web].
+
 == Development
 
 The base development branch for this chart is `develop/icm`. Before creating a feature/bugfix branch and pull request, an issue must be created. The name should start with "ICM: <your description>". If the feature/bugfix branch is taken, it is possible that `develop/icm` may change over time. In that case, the changes would need to be merged into the feature/bugfix branch.

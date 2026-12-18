@@ -1,0 +1,27 @@
+name: 'Migration script test icm charts'
+on:
+  pull_request:
+    paths:
+      - 'charts/icm/scripts/**'
+      - 'charts/icm-as/scripts/**'
+      - 'charts/icm-web/scripts/**'
+      - 'charts/icm-job/scripts/**'
+      - '.github/workflows/lint-test_icm-migration.yml'
+
+jobs:
+  test-icm-migration:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install test dependencies
+        run: python -m pip install -r charts/icm/scripts/tests/requirements.txt
+      - name: Run migration script tests
+        # engine tests (charts/icm) and the migration tests of each ICM chart
+        run: python -m pytest -q $(find charts/icm charts/icm-as charts/icm-web charts/icm-job -path '*/scripts/tests' -type d)

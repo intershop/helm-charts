@@ -17,7 +17,7 @@ updates:
         patterns:
           - '*'
     commit-message:
-      prefix: 'chore'
+      prefix: 'chore(deps)'
 
   - package-ecosystem: 'pip'
     # Python tooling pinned in the bump-version composite action's requirements.txt.
@@ -30,4 +30,4 @@ updates:
         patterns:
           - '*'
     commit-message:
-      prefix: 'chore'
+      prefix: 'chore(deps)'

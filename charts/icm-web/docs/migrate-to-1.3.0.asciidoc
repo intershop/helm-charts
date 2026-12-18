@@ -1,0 +1,146 @@
+= Migration to 1.3.0
+
+:icons: font
+
+== Required Pod Anti-Affinity of the `icm-web-wa` Pods Enabled by Default
+
+Version 1.3.0 introduces the link:values-yaml/webadapter.asciidoc#_podAntiAffinity[`webadapter.podAntiAffinity`] configuration. It is *enabled by default* with the required (hard) rule (`enabled: true`, `required: true`):
+
+[source,yaml]
+----
+webadapter:
+  podAntiAffinity:
+    enabled: true
+    required: true
+----
+
+The scheduler now places each `icm-web-wa` pod on a different node. A node drain or node failure, for example during a Kubernetes cluster upgrade, then no longer stops all `icm-web-wa` pods at once. This is the production-oriented default of the chart.
+
+=== What Changes at Runtime
+
+Up to version 1.2.x, the `icm-web-wa` deployment had no effective pod anti-affinity:
+
+* Without a `nodeSelector`, the chart rendered a preferred anti-affinity, but its label selector (`app.kubernetes.io/instance: <fullname>-wa-webadapter`) did not match the label of the `icm-web-wa` pods (`app.kubernetes.io/instance: <fullname>-webadapter`).
+* With a `nodeSelector`, the chart rendered no anti-affinity at all.
+
+As of 1.3.0:
+
+* The label selector matches the `icm-web-wa` pods, so the anti-affinity takes effect.
+* The anti-affinity applies together with a `nodeSelector`. The node selector restricts the nodes and the anti-affinity spreads the pods over these nodes.
+* The required rule allows at most one `icm-web-wa` pod per node. A pod that does not find a node without an `icm-web-wa` pod stays `Pending`.
+
+Running pods are not moved (`IgnoredDuringExecution`). The new rule applies to pods created by the rollout of the upgrade.
+
+No change to resource names or labels is required.
+
+=== Required Actions
+
+Production clusters provide enough nodes for the required rule, so no action is required for them. Check only the following cases:
+
+[cols="2,3",options="header"]
+|===
+|Case |Action
+|Non-production cluster with fewer than `webadapter.replicaCount + 1` suitable nodes
+|See <<_non_production_clusters,Non-Production Clusters>>.
+|You do not want the pod anti-affinity
+|Set `webadapter.podAntiAffinity.enabled: false`.
+|You set `webadapter.schedulePodsPreferredEvenlyAcrossNodes`
+|Replace it with `webadapter.podAntiAffinity`, see <<_deprecated_webadapter_schedulepodspreferredevenlyacrossnodes,Deprecated `webadapter.schedulePodsPreferredEvenlyAcrossNodes`>>.
+|You set `webadapter.podAntiAffinity.enabled` or `required` as a string, for example with `--set-string` or `"false"` in YAML
+|Use a boolean. Helm rejects other value types (`values.schema.json`).
+|===
+
+[#_non_production_clusters]
+=== Non-Production Clusters
+
+The required rule needs at least `webadapter.replicaCount + 1` suitable nodes (all nodes or the nodes selected by `nodeSelector`): the rolling update starts one additional pod (`maxSurge: 1`, `maxUnavailable: 0`), which needs a node without an `icm-web-wa` pod. On a cluster with a single suitable node, for example, the first installation with the default `webadapter.replicaCount: 1` works, but every later rollout of the `icm-web-wa` deployment does not finish because the additional pod stays `Pending`.
+
+For such clusters, use the soft rule (`webadapter.podAntiAffinity.required: false`), see <<_preferred_soft_pod_anti_affinity,Preferred (Soft) Pod Anti-Affinity>>. The non-production values template link:../values-nonproduction.yaml.template[`values-nonproduction.yaml.template`] already sets it, see link:../README.asciidoc#_non_production_setup[Non-Production Setup]. The link:values-yaml/webadapter.asciidoc#_podAntiAffinity[`podAntiAffinity` documentation] describes all effects of the required rule.
+
+[#_preferred_soft_pod_anti_affinity]
+=== Preferred (Soft) Pod Anti-Affinity
+
+To spread the `icm-web-wa` pods on a best effort basis, set `required: false`:
+
+[source,yaml]
+----
+webadapter:
+  podAntiAffinity:
+    enabled: true
+    required: false
+----
+
+The soft rule never prevents scheduling. If no other node fits, the pod is scheduled on a node that already runs an `icm-web-wa` pod. The spread preference (weight `100`) can outweigh other scheduler preferences such as balanced resource usage.
+
+[#_deprecated_webadapter_schedulepodspreferredevenlyacrossnodes]
+=== Deprecated `webadapter.schedulePodsPreferredEvenlyAcrossNodes`
+
+The attribute `webadapter.schedulePodsPreferredEvenlyAcrossNodes` is deprecated and will be removed with the next major version. Until then:
+
+* `false` disables the pod anti-affinity, regardless of `webadapter.podAntiAffinity.enabled`.
+* `true` (default) has no effect.
+
+Replace it in your values:
+
+[cols="1,1",options="header"]
+|===
+|Before |After
+a|
+[source,yaml]
+----
+webadapter:
+  schedulePodsPreferredEvenlyAcrossNodes: true
+----
+a|
+Remove the attribute. The pod anti-affinity is enabled by default.
+a|
+[source,yaml]
+----
+webadapter:
+  schedulePodsPreferredEvenlyAcrossNodes: false
+----
+a|
+[source,yaml]
+----
+webadapter:
+  podAntiAffinity:
+    enabled: false
+----
+|===
+
+==== Migration Script
+
+The migration link:../scripts/migrations/icm_web_1_3_0.py[`icm-web-1.3.0`] applies this replacement and keeps comments and formatting. The ICM values migration script link:../../icm/scripts/migrate-icm-values.py[`charts/icm/scripts/migrate-icm-values.py`] runs it. The script loads the migrations from the chart directories, so run it from a checkout or an extracted archive of the repository. It needs Python 3 and `ruamel.yaml` (`python -m pip install ruamel.yaml`).
+
+It migrates:
+
+* values files of the `icm-web` chart (`webadapter`) and of the `icm` chart (`icm-web.webadapter`)
+* Flux `HelmRelease` resources of the `icm-web` and `icm` charts (`spec.values`), also with a chart path of a `GitRepository` source such as `./charts/icm-web`
+* `HelmRelease` patches without a chart name, for example Kustomize patches
+* Flux `HelmRelease` resources with `spec.chartRef`: the chart is unknown, so the script warns when it migrates their values
+
+It does not change `HelmRelease` resources of other charts or values referenced by `spec.valuesFrom`. It warns about values it cannot migrate, for example a Flux substitution variable or attributes in a YAML anchor, alias or merge key. If a file cannot be processed or an input path does not exist, the script exits with status 1.
+
+[IMPORTANT]
+====
+The script migrates each file on its own. If your values are split across layers, for example a Kustomize base and overlays or several values files, check the effective values after the migration. Examples:
+
+* The base sets `schedulePodsPreferredEvenlyAcrossNodes: false` and an overlay sets `true`. Before, the overlay enabled the anti-affinity. After the migration, the base sets `podAntiAffinity.enabled: false` and the overlay no longer overrides it.
+* The base sets `schedulePodsPreferredEvenlyAcrossNodes: false` and an overlay sets `podAntiAffinity.enabled: true`. Before, the deprecated `false` disabled the anti-affinity. After the migration, the overlay enables it.
+====
+
+The script applies all migrations of the ICM charts. They change nothing if your values are already migrated. To apply only this migration, add `--only icm-web-1.3.0`. `--list` shows all migrations.
+
+[source,bash]
+----
+curl -fsSL https://github.com/intershop/helm-charts/archive/refs/tags/icm-web-1.3.0.tar.gz | tar -xz
+MIGRATE="python helm-charts-icm-web-1.3.0/charts/icm/scripts/migrate-icm-values.py"
+
+# dry run: report the changes without writing files
+$MIGRATE <path-to>/environments/ -r --show-diff
+
+# apply the changes
+$MIGRATE <path-to>/environments/ -r --write
+----
+
+Run `$MIGRATE --help` for all options.

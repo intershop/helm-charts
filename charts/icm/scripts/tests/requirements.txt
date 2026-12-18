@@ -1,0 +1,4 @@
+# Test dependencies for the ICM values migration script (migrate-icm-values.py) and the migrations
+# of the ICM charts (charts/<chart>/scripts/tests).
+ruamel.yaml>=0.17
+pytest>=7

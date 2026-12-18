@@ -1,0 +1,12 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: other
+spec:
+  chart:
+    spec:
+      chart: other-chart
+      version: 1.0.0
+  values:
+    webadapter:
+      schedulePodsPreferredEvenlyAcrossNodes: false
