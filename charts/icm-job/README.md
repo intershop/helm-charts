@@ -1,6 +1,6 @@
 # Helm Chart Intershop Commerce Management - Job Server
 
-This chart brings job server functionality into the [ICM Application Server](../icm-as/README.md) (`icm-as`). If enabled long running jobs could run outside of the application server as kubernetes jobs.
+This chart brings job server functionality into the [ICM Application Server](../icm-as/README.asciidoc) (`icm-as`). If enabled long running jobs could run outside of the application server as kubernetes jobs.
 
 ## Initial Deployment
 

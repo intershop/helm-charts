@@ -12,8 +12,8 @@ This chart is able to test the job server functionality.
 
 This chart will do the following:
 
-* Deploy an ICM Application Server using the link:../icm-as/README.md[intershop/icm-as] chart
-* Deploy an ICM Web Adapter and Web Adapter Agent using the link:../icm-web/README.md[intershop/icm-web] chart
+* Deploy an ICM Application Server using the link:../icm-as/README.asciidoc[intershop/icm-as] chart
+* Deploy an ICM Web Adapter and Web Adapter Agent using the link:../icm-web/README.asciidoc[intershop/icm-web] chart
 
 == Installing the Chart
 
