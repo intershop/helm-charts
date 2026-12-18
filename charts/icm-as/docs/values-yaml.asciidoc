@@ -42,6 +42,7 @@ The following table gives a short overview about the different sections (sorted 
 |link:values-yaml/pod-security-context.asciidoc[podSecurityContext]|Pod security context
 |link:values-yaml/probes.asciidoc[probes]|Probes configuration (startup, liveness, readiness)
 |link:values-yaml/replication.asciidoc[replication]|Replication/staging configuration
+|link:values-yaml/robots.asciidoc[robots]|Host-specific robots.txt delivery
 |link:values-yaml/secrets.asciidoc[secrets]|Secrets to be made available as environment variables
 |link:values-yaml/secret-mounts.asciidoc[secretMounts]|Kubernetes secrets to be mounted as files / environment variables
 |link:values-yaml/service-account.asciidoc[serviceAccount]|Service account to be deployed

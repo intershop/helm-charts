@@ -115,6 +115,16 @@ This example shows how to override the default `robots.txt` file in the ICM Web 
 
 The original `robots.txt` file is provided by the ICM Web Adapter container at `/intershop/public/robots.txt`. By using configMapMounts, this file can be replaced with an environment-specific version.
 
+[NOTE]
+====
+This static override only applies with the default `webadapter.robots.source: static`.
+With `webadapter.robots.source: applicationServer`, the Web Adapter routes `/robots.txt` to the
+application server and does not serve the mounted file. Host-specific robots.txt files are then
+delivered by the application server, see
+link:../../icm-web/docs/values-yaml/webadapter.asciidoc#_robots_txt_delivery[robots.txt Delivery]
+and link:../../icm-as/docs/values-yaml/robots.asciidoc[`icm-as` section `robots`].
+====
+
 === Example Folder Structure
 
 The following structure represents a standard GitOps environments repository provided by *Intershop*.
@@ -223,7 +233,7 @@ spec:
 After deployment:
 
 * The original `/intershop/public/robots.txt` in the container will be replaced.
-* The Web Adapter will use the custom `robots.txt` from the integration environment.
+* The Web Adapter will use the custom `robots.txt` from the integration environment (only with `webadapter.robots.source: static`).
 * The file will have permissions set to 0440 (read-only).
 
 == Additional Information

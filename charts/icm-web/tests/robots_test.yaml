@@ -1,0 +1,201 @@
+suite: robots.txt routing
+templates:
+  - templates/wa-deployment.yaml
+tests:
+  - it: leaves existing Apache and environment configuration unchanged by default
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_ENABLED
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_SERVERGROUP
+          any: true
+
+  - it: enables application-server delivery through WFS
+    set:
+      webadapter.robots.source: applicationServer
+      webadapter.image.repository: intershophub/icm-webadapter:2.11.0
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_ENABLED
+            value: "true"
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_SERVERGROUP
+            value: WFS
+          count: 1
+
+  - it: supports a dedicated robots backend group
+    set:
+      webadapter.robots.source: applicationServer
+      webadapter.image.repository: intershophub/icm-webadapter:2.11.0
+      webadapter.robots.serverGroup: ROBOTS
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_SERVERGROUP
+            value: ROBOTS
+
+  - it: rejects unsupported sources through the values schema
+    set:
+      webadapter.robots.source: unsupported
+    asserts:
+      - failedTemplate:
+          errorPattern: "/webadapter/robots/source': value must be one of 'static', 'applicationServer'"
+
+  - it: rejects an empty generated backend group
+    set:
+      webadapter.robots.source: applicationServer
+      webadapter.image.repository: intershophub/icm-webadapter:2.11.0
+      webadapter.robots.serverGroup: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: webadapter.robots.serverGroup must not be empty for applicationServer delivery
+
+  - it: lets explicit environment entries override generated variables without duplication
+    set:
+      webadapter.robots.source: applicationServer
+      webadapter.image.repository: intershophub/icm-webadapter:2.11.0
+      environment.ICM_ROBOTS_ENABLED: "false"
+      environment.ICM_ROBOTS_SERVERGROUP: CUSTOM
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_ENABLED
+            value: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_SERVERGROUP
+            value: CUSTOM
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_ENABLED
+          any: true
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_SERVERGROUP
+          any: true
+          count: 1
+
+  - it: preserves legacy environment opt-in with the default static source
+    set:
+      environment.ICM_ROBOTS_ENABLED: "true"
+      environment.ICM_ROBOTS_SERVERGROUP: CUSTOM
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_ENABLED
+            value: "true"
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_SERVERGROUP
+            value: CUSTOM
+          count: 1
+
+  - it: independently overrides the backend group while retaining generated enablement
+    set:
+      webadapter.robots.source: applicationServer
+      webadapter.image.repository: intershophub/icm-webadapter:2.11.0
+      webadapter.robots.serverGroup: ""
+      environment.ICM_ROBOTS_SERVERGROUP: CUSTOM
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_ENABLED
+            value: "true"
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_SERVERGROUP
+            value: CUSTOM
+          count: 1
+
+  - it: rejects application-server delivery with an official WA image older than 2.11.0
+    set:
+      webadapter.robots.source: applicationServer
+      webadapter.image.repository: intershophub/icm-webadapter:2.10.4
+    asserts:
+      - failedTemplate:
+          errorMessage: webadapter.robots.source=applicationServer requires icm-webadapter 2.11.0 or newer, but the image is intershophub/icm-webadapter:2.10.4
+
+  - it: rejects the chart default WA image until it supports application-server delivery
+    set:
+      webadapter.robots.source: applicationServer
+    asserts:
+      - failedTemplate:
+          errorPattern: "webadapter.robots.source=applicationServer requires icm-webadapter 2\\.11\\.0 or newer, but the image is intershophub/icm-webadapter:"
+
+  - it: checks an old WA version given in the separate tag attribute
+    set:
+      webadapter.robots.source: applicationServer
+      webadapter.image.repository: intershophub/icm-webadapter
+      webadapter.image.tag: 2.9.0
+    asserts:
+      - failedTemplate:
+          errorMessage: webadapter.robots.source=applicationServer requires icm-webadapter 2.11.0 or newer, but the image is intershophub/icm-webadapter:2.9.0
+
+  - it: checks an official WA image pulled through a registry with port
+    set:
+      webadapter.robots.source: applicationServer
+      webadapter.image.repository: registry.example.com:5000/intershophub/icm-webadapter:2.10.3
+    asserts:
+      - failedTemplate:
+          errorMessage: webadapter.robots.source=applicationServer requires icm-webadapter 2.11.0 or newer, but the image is registry.example.com:5000/intershophub/icm-webadapter:2.10.3
+
+  - it: accepts newer official WA images
+    set:
+      webadapter.robots.source: applicationServer
+      webadapter.image.repository: docker.io/intershophub/icm-webadapter
+      webadapter.image.tag: 2.11.0
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ICM_ROBOTS_ENABLED
+            value: "true"
+
+  - it: does not check WA images it cannot verify
+    set:
+      webadapter.robots.source: applicationServer
+      webadapter.image.repository: myregistry.example.com/custom/icm-webadapter:1.0.0
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: does not check non-semver tags of the official WA image
+    set:
+      webadapter.robots.source: applicationServer
+      webadapter.image.repository: intershophub/icm-webadapter:latest
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: does not check digest references
+    set:
+      webadapter.robots.source: applicationServer
+      webadapter.image.repository: intershophub/icm-webadapter@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: does not check the WA version with the default static source
+    set:
+      webadapter.image.repository: intershophub/icm-webadapter:2.9.0
+    asserts:
+      - notFailedTemplate: {}

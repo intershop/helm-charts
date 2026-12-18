@@ -254,6 +254,10 @@ database:
   #  name: <your-company-prd-secrets>
   #  key: <jdbcpasswd>
 
+# Requires ICM-AS 14.8.0 or newer with bc_robots and explicit host/site/application/file mappings.
+robots:
+  enabled: false
+
 # environment variables to be propagated to the icm-as-container
 environment:
   CARTRIDGE_LIST: "ft_icm_as"

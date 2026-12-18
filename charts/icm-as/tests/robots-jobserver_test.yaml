@@ -1,0 +1,34 @@
+suite: robots.txt delivery is not configured for job servers
+templates:
+  - templates/jobserver-deployment.yaml
+tests:
+  - it: does not render the robots variable into the job server
+    set:
+      job.enabled: true
+      robots.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - contains:
+          path: spec.jobTemplate.spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_SERVER_ASSIGNEDTOSERVERGROUP
+            value: JOB
+      - notContains:
+          path: spec.jobTemplate.spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+          any: true
+
+  - it: keeps an explicit environment entry for job servers
+    set:
+      job.enabled: true
+      robots.enabled: true
+      environment.INTERSHOP_ROBOTS_ENABLED: "true"
+    asserts:
+      - contains:
+          path: spec.jobTemplate.spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+            value: "true"
+          count: 1

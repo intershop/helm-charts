@@ -1,0 +1,36 @@
+{{- $as := index .Values "icm-as" | default dict -}}
+{{- $web := index .Values "icm-web" | default dict -}}
+{{- $webEnabled := dig "enabled" false $web -}}
+{{- $waSource := dig "webadapter" "robots" "source" "static" $web -}}
+{{- $waEnv := dig "environment" dict $web -}}
+{{- $waRobots := eq $waSource "applicationServer" -}}
+{{- if hasKey $waEnv "ICM_ROBOTS_ENABLED" -}}
+{{- $waRobots = eq (toString (get $waEnv "ICM_ROBOTS_ENABLED")) "true" -}}
+{{- end -}}
+{{- $asEnv := dig "environment" dict $as -}}
+{{- $asRobots := dig "robots" "enabled" false $as -}}
+{{- if hasKey $asEnv "INTERSHOP_ROBOTS_ENABLED" -}}
+{{- $asRobots = eq (toString (get $asEnv "INTERSHOP_ROBOTS_ENABLED")) "true" -}}
+{{- end -}}
+{{- $embeddedWA := dig "webLayer" "enabled" false $as -}}
+ICM release {{ .Release.Name }} has been deployed to namespace {{ .Release.Namespace }}.
+{{- if and $webEnabled $waRobots (not $asRobots) }}
+
+WARNING: robots.txt
+  The Web Adapter routes /robots.txt to the application server (icm-web.webadapter.robots.source),
+  but robots delivery is not enabled in the application server (icm-as.robots.enabled).
+  Requests to /robots.txt will return 404; there is no fallback to the static robots.txt.
+  Enable icm-as.robots.enabled (requires ICM-AS 14.8.0 or newer), or ignore this warning if
+  INTERSHOP_ROBOTS_ENABLED is set through secrets.
+{{- else if and $asRobots $webEnabled (not $waRobots) (not $embeddedWA) }}
+
+NOTE: robots.txt
+  Robots delivery is enabled in the application server, but the Web Adapter still serves the
+  static robots.txt. Set icm-web.webadapter.robots.source=applicationServer
+  (requires icm-webadapter 2.11.0 or newer) to route /robots.txt to the application server.
+{{- end }}
+{{- if or $asRobots (and $webEnabled $waRobots) }}
+
+NOTE: robots.txt delivery by the application server requires ICM-AS 14.8.0 or newer.
+  The chart does not check the version of the application server image.
+{{- end }}
