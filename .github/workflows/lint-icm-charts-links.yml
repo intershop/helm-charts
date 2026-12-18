@@ -1,10 +1,10 @@
-name: 'ICM docs link check'
+name: 'ICM charts link check'
 on:
   pull_request:
     paths:
       - 'charts/icm*/**/*.asciidoc'
       - 'charts/icm*/**/*.md'
-      - '.github/workflows/lint-icm-docs-links.yml'
+      - '.github/workflows/lint-icm-charts-links.yml'
 
 jobs:
   links:
