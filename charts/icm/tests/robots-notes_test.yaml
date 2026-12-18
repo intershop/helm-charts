@@ -69,7 +69,7 @@ tests:
       - matchRegexRaw:
           pattern: still serves the\s+static robots.txt
       - matchRegexRaw:
-          pattern: requires icm-webadapter 2.10.5 or newer
+          pattern: requires icm-webadapter 2.11.0 or newer
 
   - it: does not mention the external WA with embedded WA
     set:

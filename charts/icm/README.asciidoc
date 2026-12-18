@@ -27,9 +27,9 @@ They are disabled by default, so any version combination works as long as they s
 (link:../icm-as/docs/values-yaml/robots.asciidoc[`icm-as.robots`],
 link:../icm-web/docs/values-yaml/webadapter.asciidoc[`icm-web.webadapter.robots`])
 |14.8.0
-|2.10.5
+|2.11.0
 |Enable both sides. A WA routing to an AS without robots delivery returns 404 for `/robots.txt`.
-Rendering fails for official WA images older than 2.10.5; the AS image version is not checked.
+Rendering fails for official WA images older than 2.11.0; the AS image version is not checked.
 The `helm install` and `helm upgrade` notes of this chart warn about inconsistent settings.
 |===
 

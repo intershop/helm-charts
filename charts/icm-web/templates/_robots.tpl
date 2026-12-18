@@ -3,7 +3,7 @@ Minimum icm-webadapter version supporting robots.txt delivery by the application
 (ICM_ROBOTS_ENABLED / ICM_ROBOTS_SERVERGROUP).
 */}}
 {{- define "icm-web.robots.minWebadapterVersion" -}}
-2.10.5
+2.11.0
 {{- end -}}
 
 {{/*

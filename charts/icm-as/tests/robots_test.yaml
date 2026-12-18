@@ -135,3 +135,15 @@ tests:
             name: INTERSHOP_ROBOTS_ENABLED
           any: true
           count: 1
+
+  - it: still enables the robots servlet on application servers with job servers enabled
+    set:
+      job.enabled: true
+      robots.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERSHOP_ROBOTS_ENABLED
+            value: "true"
+          count: 1

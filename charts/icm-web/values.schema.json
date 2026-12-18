@@ -27,6 +27,30 @@
               "default": true
             }
           }
+        },
+        "robots": {
+          "type": "object",
+          "title": "robots.txt delivery",
+          "description": "Selects how the Web Adapter delivers /robots.txt",
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "type": "string",
+              "title": "robots.txt source",
+              "description": "static: existing Apache configuration, applicationServer: route /robots.txt to the application server (requires icm-webadapter 2.11.0 and ICM-AS 14.8.0 or newer)",
+              "enum": [
+                "static",
+                "applicationServer"
+              ],
+              "default": "static"
+            },
+            "serverGroup": {
+              "type": "string",
+              "title": "robots.txt server group",
+              "description": "Application server group used for applicationServer delivery; ignored with static. An empty value is only valid if environment.ICM_ROBOTS_SERVERGROUP is set",
+              "default": "WFS"
+            }
+          }
         }
       }
     }

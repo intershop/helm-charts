@@ -24,8 +24,11 @@ webadapter:
   # disable HTTP/2 protocol support if required
   disableHTTP2: false
 
+  # Counterpart of icm-as robots.enabled: the AS only switches its servlet on or off, the WA chooses
+  # between two delivery sources, hence an enum instead of a boolean.
   robots:
-    # static (existing Apache configuration) | applicationServer (requires icm-webadapter >= 2.10.5)
+    # static (existing Apache configuration) | applicationServer (requires icm-webadapter >= 2.11.0)
+    # An explicit environment.ICM_ROBOTS_ENABLED takes precedence and also takes effect with static.
     source: static
     # Backend group for applicationServer delivery; requires ICM-AS >= 14.8.0 with robots enabled.
     serverGroup: WFS

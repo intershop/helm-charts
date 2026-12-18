@@ -55,18 +55,6 @@ env:
 {{ include "icm-as.envReplication" . }}
 {{ include "icm-as.featuredJVMArguments" . }}
 {{ include "icm-as.additionalJVMArguments" . }}
-{{- if .Values.robots.enabled }}
-{{- $robotsEnvOverride := hasKey .Values.environment "INTERSHOP_ROBOTS_ENABLED" }}
-{{- range concat (.Values.secrets | default list) (.Values.secretMounts | default list) }}
-{{- if or (eq .env "INTERSHOP_ROBOTS_ENABLED") (eq .targetEnv "INTERSHOP_ROBOTS_ENABLED") }}
-{{- $robotsEnvOverride = true }}
-{{- end }}
-{{- end }}
-{{- if not $robotsEnvOverride }}
-- name: INTERSHOP_ROBOTS_ENABLED
-  value: "true"
-{{- end }}
-{{- end }}
 {{- range $key, $value := .Values.environment }}
 {{ $environmentContainsSecret := false -}}
 {{- /*
@@ -356,10 +344,29 @@ Job-specific-environment
 {{- end -}}
 
 {{/*
+robots.txt delivery by the application server (application servers only, not job servers)
+*/}}
+{{- define "icm-as.envRobots" -}}
+{{- if .Values.robots.enabled }}
+{{- $robotsEnvOverride := hasKey .Values.environment "INTERSHOP_ROBOTS_ENABLED" }}
+{{- range concat (.Values.secrets | default list) (.Values.secretMounts | default list) }}
+{{- if or (eq .env "INTERSHOP_ROBOTS_ENABLED") (eq .targetEnv "INTERSHOP_ROBOTS_ENABLED") }}
+{{- $robotsEnvOverride = true }}
+{{- end }}
+{{- end }}
+{{- if not $robotsEnvOverride }}
+- name: INTERSHOP_ROBOTS_ENABLED
+  value: "true"
+{{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
 AppServer-specific-environment
 */}}
 {{- define "icm-as.envAS" }}
 {{- include "icm-as.env" . }}
+{{- include "icm-as.envRobots" . }}
 {{- if .Values.job.enabled }}
 - name: INTERSHOP_SERVER_ASSIGNEDTOSERVERGROUP
   value: "BOS,WFS"

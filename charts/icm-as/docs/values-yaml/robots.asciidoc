@@ -27,25 +27,95 @@ robots:
   enabled: true
 ----
 
-In addition to ICM-AS 14.8.0 or newer, explicit host/site/application/file mappings
-must also be supplied through the normal AS server configuration, for example:
+== Host Mappings
+
+In addition to ICM-AS 14.8.0 or newer, every public host needs an explicit mapping to a site,
+an application and a file. The application server reads the mappings from its server configuration:
 
 [source,properties]
 ----
-intershop.robots.host.shop.example.site=Example-Site
-intershop.robots.host.shop.example.application=-
-intershop.robots.host.shop.example.file=robots/shop.txt
+intershop.robots.host.<host>.site=<site name>
+intershop.robots.host.<host>.application=<application URL identifier of that site>
+intershop.robots.host.<host>.file=<file relative to the site's static directory>
 ----
 
+`<host>` is the lowercase public host name without port, as sent in the HTTP `Host` header.
 The application must exist with that URL identifier; `-` is not a special default selector.
-The file path is relative to the site's active static directory. The ingress/proxy must
-preserve the public Host header. Missing host mappings or files return 404.
+
+=== Where to Configure the Mappings
+
+In a Helm deployment, supply the mappings as `environment` entries of the `icm-as` chart.
+The server configuration also finds a key through its environment-variable form: the key in
+upper case, with `.` and `-` replaced by `_`. This also works for host names containing `-`.
+Environment variables take precedence over property files of the cartridges.
+
+Example for two hosts, `www.example.com` and `shop-b.example.com`, in a parent `icm` chart:
+
+[source,yaml]
+----
+icm-as:
+  robots:
+    enabled: true
+  environment:
+    # www.example.com
+    INTERSHOP_ROBOTS_HOST_WWW_EXAMPLE_COM_SITE: "Example-Site"
+    INTERSHOP_ROBOTS_HOST_WWW_EXAMPLE_COM_APPLICATION: "-"
+    INTERSHOP_ROBOTS_HOST_WWW_EXAMPLE_COM_FILE: "robots/www.txt"
+    # shop-b.example.com
+    INTERSHOP_ROBOTS_HOST_SHOP_B_EXAMPLE_COM_SITE: "ShopB-Site"
+    INTERSHOP_ROBOTS_HOST_SHOP_B_EXAMPLE_COM_APPLICATION: "-"
+    INTERSHOP_ROBOTS_HOST_SHOP_B_EXAMPLE_COM_FILE: "robots/shop-b.txt"
+icm-web:
+  webadapter:
+    robots:
+      source: applicationServer
+----
+
+Environment variables are read when the application server starts; changed mappings require a
+restart of the application-server pods (a `helm upgrade` changing the environment does this).
+
+[NOTE]
+====
+Each host needs three entries. With many hosts (for example 250 hosts, about 750 entries), the
+`environment` section grows accordingly. A dedicated bulk configuration (for example a mapping
+file) is not provided by this chart or ICM-AS 14.8.0.
+====
+
+=== Robots Files
+
+The `file` value is relative to the site's static directory
+`sites/<site>/<active-version>/static` on the sites storage (see `persistence.sites`), for example
+`robots/www.txt` selects `sites/Example-Site/<active-version>/static/robots/www.txt`.
+Different hosts may select different files of the same site. Files are read as UTF-8.
+Provide the files the same way as other static content of the site, and verify that they reach
+every target system if you use staging or replication.
+
+=== Behavior and Rollout
+
+* *Every host reaching the WA must be mapped*, including non-production ingress hosts.
+  Unmapped hosts and missing files return 404. A 404 robots.txt allows crawlers to index everything,
+  so an unmapped non-production host loses the `Disallow: /` of the static robots.txt.
+* Incomplete or invalid mappings return a server error; there is no fallback to another host,
+  another file or the static robots.txt of the WA.
+* The ingress/proxy must preserve the public `Host` header.
+* Roll out in this order:
+.. Deploy ICM-AS 14.8.0 or newer with the robots files in place.
+.. Configure the host mappings and `robots.enabled: true`; verify
+   `/servlet/Robots` on the application server for each host, sending the public host in the `Host` header.
+.. Then switch `webadapter.robots.source` to `applicationServer` in the `icm-web` chart
+   (icm-webadapter 2.11.0 or newer).
+* To roll back, switch `webadapter.robots.source` back to `static` first.
+
+== External and Embedded Web Adapter
 
 With an external WA, also select `webadapter.robots.source: applicationServer` in the
 link:../../../icm-web/docs/values-yaml/webadapter.asciidoc[icm-web chart] and use
-icm-webadapter 2.10.5 or newer. The AS setting alone does not change external WA routing or upgrade any images.
+icm-webadapter 2.11.0 or newer. The AS setting alone does not change external WA routing or upgrade any images.
 With embedded WA (`webLayer.enabled: true`), this flag also enables its public `/robots.txt`
 route; no external WA robots setting is needed.
+
+The chart sets the variable on application servers only, not on job servers (`job.enabled`).
+An explicit `environment.INTERSHOP_ROBOTS_ENABLED` entry is shared by both.
 
 When `enabled` is `false`, the chart does not generate the environment variable, preserving
 existing server configuration. An explicit `environment.INTERSHOP_ROBOTS_ENABLED` entry

@@ -27,7 +27,7 @@ WARNING: robots.txt
 NOTE: robots.txt
   Robots delivery is enabled in the application server, but the Web Adapter still serves the
   static robots.txt. Set icm-web.webadapter.robots.source=applicationServer
-  (requires icm-webadapter 2.10.5 or newer) to route /robots.txt to the application server.
+  (requires icm-webadapter 2.11.0 or newer) to route /robots.txt to the application server.
 {{- end }}
 {{- if or $asRobots (and $webEnabled $waRobots) }}
 

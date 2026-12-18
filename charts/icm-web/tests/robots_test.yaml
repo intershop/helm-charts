@@ -18,7 +18,7 @@ tests:
   - it: enables application-server delivery through WFS
     set:
       webadapter.robots.source: applicationServer
-      webadapter.image.repository: intershophub/icm-webadapter:2.10.5
+      webadapter.image.repository: intershophub/icm-webadapter:2.11.0
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -36,7 +36,7 @@ tests:
   - it: supports a dedicated robots backend group
     set:
       webadapter.robots.source: applicationServer
-      webadapter.image.repository: intershophub/icm-webadapter:2.10.5
+      webadapter.image.repository: intershophub/icm-webadapter:2.11.0
       webadapter.robots.serverGroup: ROBOTS
     asserts:
       - contains:
@@ -45,17 +45,17 @@ tests:
             name: ICM_ROBOTS_SERVERGROUP
             value: ROBOTS
 
-  - it: rejects unsupported sources instead of silently serving static content
+  - it: rejects unsupported sources through the values schema
     set:
       webadapter.robots.source: unsupported
     asserts:
       - failedTemplate:
-          errorMessage: webadapter.robots.source must be static or applicationServer
+          errorPattern: "/webadapter/robots/source': value must be one of 'static', 'applicationServer'"
 
   - it: rejects an empty generated backend group
     set:
       webadapter.robots.source: applicationServer
-      webadapter.image.repository: intershophub/icm-webadapter:2.10.5
+      webadapter.image.repository: intershophub/icm-webadapter:2.11.0
       webadapter.robots.serverGroup: ""
     asserts:
       - failedTemplate:
@@ -64,7 +64,7 @@ tests:
   - it: lets explicit environment entries override generated variables without duplication
     set:
       webadapter.robots.source: applicationServer
-      webadapter.image.repository: intershophub/icm-webadapter:2.10.5
+      webadapter.image.repository: intershophub/icm-webadapter:2.11.0
       environment.ICM_ROBOTS_ENABLED: "false"
       environment.ICM_ROBOTS_SERVERGROUP: CUSTOM
     asserts:
@@ -112,7 +112,7 @@ tests:
   - it: independently overrides the backend group while retaining generated enablement
     set:
       webadapter.robots.source: applicationServer
-      webadapter.image.repository: intershophub/icm-webadapter:2.10.5
+      webadapter.image.repository: intershophub/icm-webadapter:2.11.0
       webadapter.robots.serverGroup: ""
       environment.ICM_ROBOTS_SERVERGROUP: CUSTOM
     asserts:
@@ -129,19 +129,20 @@ tests:
             value: CUSTOM
           count: 1
 
-  - it: rejects application-server delivery with an official WA image older than 2.10.5
+  - it: rejects application-server delivery with an official WA image older than 2.11.0
     set:
       webadapter.robots.source: applicationServer
       webadapter.image.repository: intershophub/icm-webadapter:2.10.4
     asserts:
       - failedTemplate:
-          errorMessage: webadapter.robots.source=applicationServer requires icm-webadapter 2.10.5 or newer, but the image is intershophub/icm-webadapter:2.10.4
+          errorMessage: webadapter.robots.source=applicationServer requires icm-webadapter 2.11.0 or newer, but the image is intershophub/icm-webadapter:2.10.4
 
   - it: rejects the chart default WA image until it supports application-server delivery
     set:
       webadapter.robots.source: applicationServer
     asserts:
-      - failedTemplate: {}
+      - failedTemplate:
+          errorPattern: "webadapter.robots.source=applicationServer requires icm-webadapter 2\\.11\\.0 or newer, but the image is intershophub/icm-webadapter:"
 
   - it: checks an old WA version given in the separate tag attribute
     set:
@@ -150,7 +151,7 @@ tests:
       webadapter.image.tag: 2.9.0
     asserts:
       - failedTemplate:
-          errorMessage: webadapter.robots.source=applicationServer requires icm-webadapter 2.10.5 or newer, but the image is intershophub/icm-webadapter:2.9.0
+          errorMessage: webadapter.robots.source=applicationServer requires icm-webadapter 2.11.0 or newer, but the image is intershophub/icm-webadapter:2.9.0
 
   - it: checks an official WA image pulled through a registry with port
     set:
@@ -158,7 +159,7 @@ tests:
       webadapter.image.repository: registry.example.com:5000/intershophub/icm-webadapter:2.10.3
     asserts:
       - failedTemplate:
-          errorMessage: webadapter.robots.source=applicationServer requires icm-webadapter 2.10.5 or newer, but the image is registry.example.com:5000/intershophub/icm-webadapter:2.10.3
+          errorMessage: webadapter.robots.source=applicationServer requires icm-webadapter 2.11.0 or newer, but the image is registry.example.com:5000/intershophub/icm-webadapter:2.10.3
 
   - it: accepts newer official WA images
     set:
