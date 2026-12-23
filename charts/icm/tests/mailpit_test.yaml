@@ -39,9 +39,9 @@ tests:
           any: true
 
   - it: exposes SMTP and the HTTP API on one internal service
-    template: charts/mailpit-backend/templates/service.yaml
+    template: charts/mailpit/templates/service.yaml
     set:
-      mailpit.enabled: true
+      mailpitServer.enabled: true
     asserts:
       - hasDocuments:
           count: 1
@@ -69,12 +69,12 @@ tests:
           any: true
 
   - it: can retain the existing service name when switching from MailHog
-    template: charts/mailpit-backend/templates/service.yaml
+    template: charts/mailpit/templates/service.yaml
     release:
       name: icm-mailpit-test
     set:
-      mailpit.enabled: true
-      mailpit-backend.fullnameOverride: icm-mailpit-test-mailhog
+      mailpitServer.enabled: true
+      mailpit.fullnameOverride: icm-mailpit-test-mailhog
     asserts:
       - equal:
           path: metadata.name

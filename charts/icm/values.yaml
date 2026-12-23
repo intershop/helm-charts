@@ -118,12 +118,11 @@ mailhog:
 
 # Mailpit test mail server (https://mailpit.axllent.org) for testing purposes.
 # Automated mail checks require Mailpit-capable ICM images and MAIL_TEST_PROVIDER=mailpit.
-mailpit:
+mailpitServer:
   enabled: false
 
 # Values for the RVVG Mailpit subchart: https://github.com/rvvg/mailpit-helm
-mailpit-backend:
-  nameOverride: mailpit
+mailpit:
   mailpit:
     maxMessages: 0
   persistence:

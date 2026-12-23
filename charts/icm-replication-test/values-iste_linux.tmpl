@@ -376,9 +376,9 @@ icm-live:
       defaultBackend:
         enabled: false
 
-    mailpit:
+    mailpitServer:
       enabled: true
-    mailpit-backend:
+    mailpit:
       fullnameOverride: "${HELM_JOB_NAME}-mailpit"
       nodeSelector:
         agentpool: agentpool2

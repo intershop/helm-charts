@@ -62,8 +62,9 @@ The `redis` and `redis-cluster` sections (Bitnami charts) have been removed and 
 == Mailpit
 
 Mailpit is an opt-in alternative to MailHog for development and testing. Existing installations with
-`mailhog.enabled: true` continue to use MailHog. Set `mailpit.enabled: true` to deploy the
-https://artifacthub.io/packages/helm/mailpit/mailpit[RVVG Mailpit chart].
+`mailhog.enabled: true` continue to use MailHog. Set `mailpitServer.enabled: true` to deploy the
+https://artifacthub.io/packages/helm/mailpit/mailpit[RVVG Mailpit chart], which is configured
+via the `mailpit` section.
 Enabling Mailpit requires Kubernetes 1.25 or newer.
 
 [NOTE]
