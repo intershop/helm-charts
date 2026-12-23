@@ -50,7 +50,7 @@ data:
         <!-- discover nodes using KUBE_PING -->
         <org.jgroups.protocols.kubernetes.KUBE_PING
           namespace="{{.Release.Namespace}}"
-          labels="jgroupscluster={{- .Values.jgroups.clusterLabel | default .Release.Name -}}"
+          labels="jgroupscluster={{- include "icm-as.jgroups.clusterLabel" . -}}"
           port_range="{{ .Values.jgroups.portRange }}"
 {{- else if eq (include "icm-as.jgroups.discovery" .) "file_ping" }}
         <!-- discover nodes by shared FS -->
