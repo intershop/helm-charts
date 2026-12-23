@@ -2,6 +2,20 @@ suite: test correctness of jgroups-configuration
 templates:
   - templates/jgroups-config-xml-cm.yaml
 tests:
+  - it: jgroups-config.xml renders a templated cluster label
+    release:
+      name: icm-as
+    chart:
+      version: 0.8.15
+    values:
+      - ../values.yaml
+    template: templates/jgroups-config-xml-cm.yaml
+    set:
+      jgroups.clusterLabel: "{{ .Release.Name }}-edit"
+    asserts:
+      - matchRegex:
+          path: data["jgroups-config.xml"]
+          pattern: labels="jgroupscluster=icm-as-edit"
   - it: jgroups-config.xml defaults to TCP and KUBE_PING
     release:
       name: icm-as
@@ -20,6 +34,9 @@ tests:
       - matchRegex:
           path: data["jgroups-config.xml"]
           pattern: <org.jgroups.protocols.kubernetes.KUBE_PING
+      - matchRegex:
+          path: data["jgroups-config.xml"]
+          pattern: labels="jgroupscluster=icm-as"
       - matchRegex:
           path: data["jgroups-config.xml"]
           pattern: port_range="5"

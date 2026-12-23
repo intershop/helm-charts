@@ -120,7 +120,7 @@ annotations:
 Pod-labels
 */}}
 {{- define "icm-as.podLabels" -}}
-jgroupscluster: "{{- .Values.jgroups.clusterLabel | default .Release.Name -}}"
+jgroupscluster: {{ include "icm-as.jgroups.clusterLabel" . | quote }}
 {{- with .Values.podLabels }}
 {{- . | toYaml | nindent 0 }}
 {{- end }}
@@ -254,6 +254,17 @@ The discovery mode of jgroups messaging
   {{- end -}}
 {{- else -}}
     {{- printf "kube_ping" }}
+{{- end -}}
+{{- end -}}
+
+{{/*
+The label value of the JGroups cluster (supports templates, defaults to the release name)
+*/}}
+{{- define "icm-as.jgroups.clusterLabel" -}}
+{{- if and .Values.jgroups .Values.jgroups.clusterLabel -}}
+  {{- tpl (.Values.jgroups.clusterLabel | toString) . -}}
+{{- else -}}
+  {{- .Release.Name -}}
 {{- end -}}
 {{- end -}}
 

@@ -3,7 +3,7 @@ appVersion: "14.0.1"
 description: Intershop Commerce Management - ICM
 # name and version must be in this exact order, otherwise bump2version won't work
 name: icm
-version: 4.0.0
+version: 4.1.0-alpha
 dependencies:
   - name: icm-as
     version: 4.0.0
@@ -21,6 +21,12 @@ dependencies:
     version: 5.2.0
     repository: https://codecentric.github.io/helm-charts
     condition: mailhog.enabled
+  # no alias: aliases of sub-subcharts break when icm is included twice via alias (icm-replication-test),
+  # see https://github.com/helm/helm/issues/31187; 'mailpit.enabled' is not allowed by the mailpit schema
+  - name: mailpit
+    version: 1.1.1
+    repository: oci://ghcr.io/rvvg/charts
+    condition: mailpitServer.enabled
   - name: valkey
     version: 0.12.1
     repository: https://valkey.io/valkey-helm/

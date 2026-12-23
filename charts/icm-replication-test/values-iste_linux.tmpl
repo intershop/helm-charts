@@ -74,12 +74,12 @@ icm-edit:
 
         INTERSHOP_AI_WIDGET_ENABLED: "false"
 
-        SMTPMAILSERVICE_DEFAULTSMTPMAILSERVICE_MAIL_SMTP_HOSTNAMES: "${HELM_JOB_NAME}-mailhog"
+        SMTPMAILSERVICE_DEFAULTSMTPMAILSERVICE_MAIL_SMTP_HOSTNAMES: "${HELM_JOB_NAME}-mailpit"
         SMTPMAILSERVICE_DEFAULTSMTPMAILSERVICE_MAIL_SMTP_PORT: "1025"
-        MAIL_SMTP_HOST: "${HELM_JOB_NAME}-mailhog"
+        MAIL_SMTP_HOST: "${HELM_JOB_NAME}-mailpit"
         MAIL_SMTP_PORT: "1025"
         MAIL_CLIENT_API_PORT: "8025"
-        MAIL_SMTP_MAILHOG_ENABLED: "true"
+        MAIL_TEST_PROVIDER: "mailpit"
       persistence:
         sites:
           size: 1Gi
@@ -232,12 +232,12 @@ icm-live:
 
         INTERSHOP_AI_WIDGET_ENABLED: "false"
 
-        SMTPMAILSERVICE_DEFAULTSMTPMAILSERVICE_MAIL_SMTP_HOSTNAMES: "${HELM_JOB_NAME}-mailhog"
+        SMTPMAILSERVICE_DEFAULTSMTPMAILSERVICE_MAIL_SMTP_HOSTNAMES: "${HELM_JOB_NAME}-mailpit"
         SMTPMAILSERVICE_DEFAULTSMTPMAILSERVICE_MAIL_SMTP_PORT: "1025"
-        MAIL_SMTP_HOST: "${HELM_JOB_NAME}-mailhog"
+        MAIL_SMTP_HOST: "${HELM_JOB_NAME}-mailpit"
         MAIL_SMTP_PORT: "1025"
         MAIL_CLIENT_API_PORT: "8025"
-        MAIL_SMTP_MAILHOG_ENABLED: "true"
+        MAIL_TEST_PROVIDER: "mailpit"
       persistence:
         sites:
           size: 1Gi
@@ -376,8 +376,10 @@ icm-live:
       defaultBackend:
         enabled: false
 
-    mailhog:
+    mailpitServer:
       enabled: true
+    mailpit:
+      fullnameOverride: "${HELM_JOB_NAME}-mailpit"
       nodeSelector:
         agentpool: agentpool2
       resources:
@@ -387,18 +389,6 @@ icm-live:
         limits:
           memory: 100Mi
           cpu: 100m
-      spec:
-        template:
-          spec:
-            containers:
-              livenessProbe:
-                initialDelaySeconds: 60
-                tcpPort:
-                  port: 1025
-                timeoutSeconds: 10
-              readinessProbe:
-                tcpPort:
-                  port: 1025
 
   encryptionGenerate:
     enabled: true
@@ -501,10 +491,10 @@ icm-live:
       APPSERVERNAME: "${HELM_JOB_NAME}-icm-as-edit"
       LIVE_APPSERVERNAME: "${HELM_JOB_NAME}-icm-as-live"
 
-      MAIL_SMTP_HOST: "${HELM_JOB_NAME}-mailhog"
+      MAIL_SMTP_HOST: "${HELM_JOB_NAME}-mailpit"
       MAIL_SMTP_PORT: "1025"
       MAIL_CLIENT_API_PORT: "8025"
-      MAIL_SMTP_MAILHOG_ENABLED: "true"
+      MAIL_TEST_PROVIDER: "mailpit"
 
       PORT_HTTP: 80
       PORT_HTTPS: 443

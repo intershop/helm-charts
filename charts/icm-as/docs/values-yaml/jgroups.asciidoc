@@ -23,7 +23,7 @@ Configures the transport and discovery technology used by http://www.jgroups.org
 |udp.receiveBufferSize|Requested UDP receive buffer size in bytes|int|{optional}|`200000`
 |discovery|Configures which discovery technology is used|enum {`file_ping`, `kube_ping`, `azure_ping` (_playground_), `dns_ping` (_playground_)}|{optional}|`kube_ping`
 |location|If `discovery=file_ping`, this attribute configures where JGroups creates the necessary files (needs to be a file system shared between all `icm-as-server` pods)|path|{optional}|`/intershop/jgroups-share`
-|clusterLabel|If `discovery=kube_ping`, this attribute configures the label of the `icm-as-server` cluster - all pods using this label belong to the same cluster|string|{optional}|[.placeholder]#release name#
+|clusterLabel|If `discovery=kube_ping`, this attribute configures the label of the `icm-as-server` cluster - all pods using this label belong to the same cluster. Supports templates, e.g. `"{{ .Release.Name }}-edit"`. Set different labels if a release contains more than one cluster, e.g. replication edit and live systems|string|{optional}|[.placeholder]#release name#
 |===
 
 [NOTE]

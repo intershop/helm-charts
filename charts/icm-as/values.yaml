@@ -659,7 +659,8 @@ jgroups:
   # the DNS-query. Used with discovery type dns_ping
   dnsQuery: <dnsQuery>
 
-  # label for multiple clusters in a release (default: .Release.Name)
+  # label for multiple clusters in a release (default: .Release.Name), supports templates,
+  # e.g. "{{ .Release.Name }}-edit"
   clusterLabel:
 # tolerations for icm-as pods
 tolerations: null

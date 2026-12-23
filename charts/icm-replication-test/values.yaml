@@ -2,6 +2,9 @@ icm-edit:
   icm:
     icm-as:
       nameOverride: icm-as-edit
+      # edit and live share the release, so they need separate JGroups clusters
+      jgroups:
+        clusterLabel: "{{ .Release.Name }}-edit"
       replication:
         enabled: true
         role: source
@@ -57,6 +60,9 @@ icm-live:
   icm:
     icm-as:
       nameOverride: icm-as-live
+      # edit and live share the release, so they need separate JGroups clusters
+      jgroups:
+        clusterLabel: "{{ .Release.Name }}-live"
       replication:
         enabled: true
         role: target
